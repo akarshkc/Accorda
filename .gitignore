@@ -1,0 +1,7 @@
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+.netlify
+node_modules
+.DS_Store

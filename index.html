@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accorda</title>
+<meta name="claude:search" content="Accorda is a premium perfume encyclopedia and collection app. Scan a bottle photo to read its name, search a note database or a wider AI search, and keep a private shelf with bottle photos. Each perfume shows top, heart and base notes as illustrated note tiles, accords and seasons, and a layering guide scores pairs and describes how the blend will smell over time. It suggests what to wear for the local weather and season. Deep petrol and rose-gold design with studio bottle renders and illustrated ingredient notes, like a fragrance encyclopedia, wardrobe or perfume tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fdfbfa,#121214);--card:light-dark(#ffffff,#1c1c20);--ink:light-dark(#1d1d22,#f4f1f2);--mute:light-dark(#74717a,#aaa7ae);--line:light-dark(#ece7e9,#2d2d33);--pet:#26262c;--pet2:#43434d;--rose:#eba3b6;--rose2:light-dark(#b2526d,#f2b8c8);--tint:light-dark(#f8eff2,#26252b);--ok:#3f8f6b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:88px}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Jost,system-ui,sans-serif;overflow-x:clip;padding-bottom:88px}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+.band{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.btn{min-height:44px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:500;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.btn.p{background:var(--rose);border-color:var(--rose);color:#3a1220}.btn.d{background:var(--pet);border-color:var(--pet);color:#f7f4f5}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;background:var(--tint);font-size:13px;margin:2px 4px 2px 0}.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.mute{color:var(--mute)}.small{font-size:13px}.lab{font-weight:600;margin:0 0 10px;font-size:15px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+
+
+
+</head>
+<body>
+
+<style>
+header{background:linear-gradient(120deg,var(--pet),var(--pet2));color:#f7f4f5;padding-top:16px;padding-bottom:16px;position:sticky;top:0;z-index:12}
+header .top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header h1{font-size:clamp(32px,5vw,42px);font-weight:700;color:#f7f4f5}
+header h1 span{color:var(--rose)}
+.hchips{display:flex;gap:8px;flex-wrap:wrap}
+.chipbtn{border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#f7f4f5;border-radius:999px;min-height:44px;padding:0 16px;font-size:14px;display:inline-flex;align-items:center;gap:8px}
+.chipbtn svg{width:18px;height:18px}
+.sub{color:#d6d3da;font-size:13px;margin:2px 0 0}
+.srow{display:flex;gap:10px;margin:0 0 18px}
+.srow input{flex:1;min-height:56px;border-radius:16px;border:1px solid var(--line);padding:0 18px;font-size:17px;background:var(--card);box-shadow:0 8px 22px -16px rgba(38,38,44,.5)}
+.scan{min-height:56px;border-radius:16px;border:0;background:var(--pet);color:#f7f4f5;font-weight:600;padding:0 18px;display:flex;align-items:center;gap:8px;flex:none}
+.scan svg{width:22px;height:22px}
+@media(max-width:520px){.scan span{display:none}}
+#results:empty{display:none}
+#results{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;margin-bottom:26px}
+#results #results{position:relative;z-index:30;margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.22);max-height:min(62vh,520px);overflow-y:auto;overscroll-behavior:contain}#results:empty{display:none}#results .rr{min-height:76px;cursor:pointer;transition:background .15s}#results .rr:hover,#results .rr:focus-within{background:var(--tint)}#results .rr .mini{width:42px;height:54px;flex:0 0 42px;overflow:hidden;border-radius:9px;background:var(--tint);display:grid;place-items:center}#results .rr .mini img{width:100%;height:100%;object-fit:contain}#results .rr .grow{min-width:0}#results .rr .grow b{font-family:inherit;font-size:14px;line-height:1.25}#results .rr .mute.small{display:block;font-size:12px;margin-top:3px}#results .rr .chip{font-size:10px;padding:3px 6px}#results .world{font-size:13px}#results .suggest-hint{padding:9px 14px;color:var(--mute);font-size:11px;letter-spacing:.08em;text-transform:uppercase;background:var(--tint)}
+.rr{display:flex;gap:14px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+#results .rr .spin{flex:none}
+#results .rr .mini{width:52px;height:68px}
+#results .rr b{font-family:"Cormorant Garamond",Georgia,serif;font-size:21px;display:block;line-height:1.1}
+#results .rr .grow{flex:1;cursor:pointer}
+#results .world{display:flex;width:100%;text-align:left;gap:12px;align-items:center;padding:14px 16px;border:0;border-bottom:1px solid var(--line);background:var(--tint);min-height:56px}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:15;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0);box-shadow:0 -10px 30px -20px rgba(0,0,0,.35)}
+nav a{flex:1;max-width:200px;text-align:center;padding:9px 4px 11px;color:var(--mute);text-decoration:none;font-weight:500;font-size:14px;min-height:60px;border-top:3px solid transparent}
+nav a svg{display:block;margin:0 auto 3px;width:24px;height:24px}nav a.on{color:var(--rose2);border-top-color:var(--rose)}
+</style>
+<header class="band"><div class="wrap">
+ <div class="top"><h1>Accorda<span>.</span></h1>
+  <div class="hchips"><button class="chipbtn" id="locChip" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="locTxt">Set location</span></button><button class="chipbtn" id="acct" type="button">Your profile</button></div></div>
+ <p class="sub" id="status">Loading your collection…</p>
+</div></header>
+
+<nav>
+ <a href="#shelf" data-v="shelf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="8" width="10" height="13" rx="2.5"/><path d="M10 8V4h4v4"/></svg>Collection</a>
+ <a href="#explore" data-v="explore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Discover</a>
+ <a href="#seasons" data-v="seasons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Wear today</a>
+ <a href="#layer" data-v="layer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></svg>Layering</a>
+</nav>
+
+<style>
+main{padding-top:30px;padding-bottom:30px}
+.view{display:none}.view.on{display:block}
+.vh{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.vh h2{font-size:clamp(34px,4.6vw,48px)}
+.shelfwrap{background:linear-gradient(180deg,light-dark(#ebe4dc,#1c1c20),light-dark(#e3dbd1,#141417));border-radius:26px;padding:26px 14px 10px;box-shadow:inset 0 2px 12px rgba(0,0,0,.06)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));column-gap:0;row-gap:30px}
+.bot{background:none;border:0;padding:0;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
+.bot .ph{width:100%;aspect-ratio:4/5;display:grid;place-items:end center;padding:0 16px;transition:transform .25s}
+.bot:hover .ph{transform:translateY(-4px)}
+.bot .ph svg{width:78%;height:auto;filter:drop-shadow(0 10px 10px rgba(0,0,0,.12))}
+.bot .ph.iscat img{width:86%;height:100%;object-fit:contain;mix-blend-mode:multiply}:root[data-theme=dark] .bot .ph.iscat img{mix-blend-mode:normal}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .bot .ph.iscat img{mix-blend-mode:normal}}
+.bot .ph.isph{padding:0 12px 2px}.bot .ph.isph img{width:100%;height:100%;object-fit:contain;border-radius:12px;box-shadow:0 10px 18px -10px rgba(0,0,0,.5)}
+.plank{display:block;align-self:stretch;height:12px;background:linear-gradient(180deg,light-dark(#d9c6ae,#6a4f3b),light-dark(#b0916f,#3f2e22));box-shadow:0 10px 14px -8px rgba(0,0,0,.45);margin-bottom:8px}
+.bot b{font-family:"Cormorant Garamond",Georgia,serif;font-size:19px;line-height:1.1;padding:0 8px}
+.bot .mute{padding:0 8px}
+.tonight{background:var(--pet);color:#f7f4f5;border-radius:20px;padding:18px 20px;margin-bottom:24px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.tonight b{font-family:"Cormorant Garamond",Georgia,serif;font-size:26px;font-weight:600}
+.tonight .mute{color:#cfcbd3}
+.empty{text-align:center;padding:44px 16px;background:var(--card);border:1px dashed var(--line);border-radius:22px}
+.empty h3{font-size:32px;margin-bottom:8px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tools select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:16px}
+</style>
+<main class="band"><div class="wrap">
+<section id="v-shelf" class="view">
+ <div class="vh"><div><h2 id="shelfTitle">My collection</h2><p class="mute small" id="shelfSub" style="margin:6px 0 0">The perfumes you own. Tap a bottle to see its notes and what it pairs with.</p></div>
+  <div class="tools"><button class="btn p" id="addBtn" type="button">+ Add a perfume</button></div></div>
+ 
+ <div id="tonight"></div>
+ <div class="shelfwrap"><div id="shelf" class="grid"></div></div>
+</section>
+
+<style>
+.pick{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;max-width:100%;padding:0 2px 10px;margin-bottom:16px;scroll-snap-type:x mandatory;touch-action:pan-x;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.pick button{flex:none;min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:500;scroll-snap-align:start}
+.pick button.on{background:var(--pet);color:#f7f4f5;border-color:var(--pet)}
+.pair{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px;margin-bottom:14px}
+.pair .h{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.pair h3{font-size:25px}
+.score{font-family:"Cormorant Garamond",Georgia,serif;font-size:36px;font-weight:700}
+.meter{height:6px;border-radius:9px;background:var(--tint);margin:8px 0 10px;overflow:hidden}.meter i{display:block;height:100%;border-radius:9px}
+.pair ul{margin:6px 0 8px;padding-left:20px}
+.how{font-size:14px;background:var(--tint);border-radius:12px;padding:10px 14px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:26px;align-items:start}
+.duo{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.duo select{flex:1 1 200px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:16px}
+.smell summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;color:var(--rose2)}
+.blend{display:flex;height:10px;border-radius:9px;overflow:hidden;margin:4px 0 6px}
+.steps{list-style:none;padding:0 0 0 16px;margin:10px 0 0;border-left:2px solid var(--rose)}
+.steps li{margin-bottom:12px}.steps p{margin:2px 0 0;font-size:15px}
+.overall{font-family:"Cormorant Garamond",Georgia,serif;font-size:21px;line-height:1.3;margin:8px 0 0}
+</style>
+<section id="v-layer" class="view">
+ <div class="vh"><div><h2>Layering</h2><p class="mute small" style="margin:6px 0 0">Pick a perfume you own. You'll see what pairs with it, a score, and how the blend will smell through the day.</p></div></div>
+ <div class="two">
+  <div><p class="lab">Start with</p><div class="pick" id="layerPick"></div><div id="partners"></div></div>
+  <div><p class="lab">Test any two</p><div class="duo"><select id="pa" aria-label="First perfume"></select><select id="pb" aria-label="Second perfume"></select></div><div id="duoOut"></div>
+   <p class="lab" style="margin-top:24px">Best pairs on your shelf this season</p><div id="bestPairs"></div></div>
+ </div>
+</section>
+
+<style>
+.seg{display:inline-flex;background:var(--tint);border-radius:999px;padding:4px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;min-height:40px;padding:0 14px;border-radius:999px;font-weight:500}
+.seg button.on{background:var(--pet);color:#f7f4f5}
+.row{display:grid;grid-template-columns:44px minmax(0,1.3fr) minmax(0,2fr) 44px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.mini{width:44px;height:58px;border-radius:10px;overflow:hidden;background:radial-gradient(circle at 50% 35%,light-dark(#fff,#2c2c33),light-dark(#f6f0f2,#18181c));display:grid;place-items:center;flex:none}
+.mini img{width:100%;height:100%;object-fit:contain}.mini svg{width:78%}
+.row b{font-family:"Cormorant Garamond",Georgia,serif;font-size:19px;display:block;line-height:1.15}
+.bar{display:block;height:8px;border-radius:9px;background:var(--tint);overflow:hidden}.bar i{display:block;height:100%;border-radius:9px;background:var(--rose)}
+.wxc{background:radial-gradient(130% 160% at 90% 0%,#5a5a66,var(--pet) 55%);color:#f7f4f5;border-radius:26px;padding:24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px;align-items:center;margin-bottom:22px}
+.wxt{font-family:"Cormorant Garamond",Georgia,serif;font-size:88px;font-weight:600;line-height:1}
+.wxt small{font-size:32px;color:var(--rose)}
+.mute2{color:#cfcbd3;font-size:14px}
+.wxr p{margin:0 0 12px;font-size:16px}
+.wxc .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25);color:#f7f4f5}.wxc .btn.p{background:var(--rose);border-color:var(--rose);color:#3a1220}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:14px;margin-bottom:34px}
+.pk{position:relative;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.pk .ph{width:100%;aspect-ratio:1;display:grid;place-items:center;border-radius:16px;background:radial-gradient(circle at 50% 35%,light-dark(#fff,#2c2c33),light-dark(#f6f0f2,#18181c));overflow:hidden}
+.pk .ph svg{width:62%}.pk .ph img{width:100%;height:100%;object-fit:cover}
+.pk b{font-family:"Cormorant Garamond",Georgia,serif;font-size:20px;line-height:1.1;margin-top:8px}
+.rank{position:absolute;top:10px;left:12px;font-family:"Cormorant Garamond",Georgia,serif;font-size:26px;font-weight:700;color:var(--rose2)}
+.pk.lay{background:var(--tint)}
+.duoimg{display:flex;width:100%;aspect-ratio:1;align-items:center;justify-content:center}.duoimg span{width:46%}.duoimg span:last-child{margin-left:-10%}
+.seasons{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:14px;overflow-x:auto;overflow-y:hidden;max-width:100%;scroll-snap-type:x mandatory;padding:0 2px 10px;touch-action:pan-x;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.sp{scroll-snap-align:start;border-radius:22px;padding:16px;border:1px solid var(--line)}
+.sp.s0{background:light-dark(#eef4e8,#1c221d)}.sp.s1{background:light-dark(#fcf1dc,#2a2418)}.sp.s2{background:light-dark(#f7e6da,#2a1d19)}.sp.s3{background:light-dark(#e6eef4,#1a1f25)}
+.sp.now{box-shadow:0 0 0 2px var(--rose)}
+.sph{display:flex;align-items:center;gap:10px;margin-bottom:10px}.sph svg{width:40px;height:40px}.sph h3{font-size:28px;flex:1}
+.sr{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;padding:6px 0;text-align:left;cursor:pointer}
+.sr b{font-family:"Cormorant Garamond",Georgia,serif;font-size:18px;display:block;line-height:1.1;margin-bottom:5px}.sr>span:last-child{flex:1}
+</style>
+<section id="v-seasons" class="view">
+ <div class="vh"><div><h2>Wear today</h2><p class="mute small" style="margin:6px 0 0">What to wear from your collection, based on your location's weather and the time of day.</p></div></div>
+ <div id="wx"></div>
+ <div id="today"></div>
+ <style>.wn{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-bottom:34px}.wcol{border-radius:22px;padding:16px;border:1px solid var(--line);background:var(--card)}.wcol.wg{box-shadow:inset 0 3px 0 var(--ok)}.wcol.wo{box-shadow:inset 0 3px 0 var(--rose)}.wcol.wl{box-shadow:inset 0 3px 0 var(--mute);opacity:.92}</style>
+ <div id="wearNow"></div>
+ <div class="vh"><div><h2>By season</h2><p class="mute small" style="margin:6px 0 0">Season fit comes from each perfume's notes: citrus, green and marine lean warm-weather; amber, vanilla, oud, leather and spice lean cold-weather.</p></div><div class="seg" id="timeSeg"></div></div>
+ <div class="seasons" id="seasonGrid"></div>
+</section>
+
+<style>
+#recs{margin-bottom:30px}.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:14px}.pcard{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:4px;text-align:left;cursor:pointer}.pcard .ph{aspect-ratio:1;border-radius:14px;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,light-dark(#fff,#28282e),light-dark(#f6f0f2,#19191d));overflow:hidden}.pcard .ph svg{width:58%}.pcard .ph img{width:100%;height:100%;object-fit:contain}.pcard b{font-family:"Cormorant Garamond",Georgia,serif;font-size:20px;line-height:1.1;margin-top:6px}.recg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:16px}
+.rec{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
+.rt{display:flex;gap:12px;align-items:center}.rt .mini{width:52px;height:68px;border-radius:12px;background:var(--tint);display:grid;place-items:center;flex:none}.rt .mini svg{width:70%}
+.rt b{font-family:"Cormorant Garamond",Georgia,serif;font-size:22px;display:block;line-height:1.1}
+.lk{border:0;background:none;padding:0;color:inherit;text-decoration:underline;text-decoration-color:var(--rose);font:inherit;cursor:pointer}
+</style>
+<section id="v-explore" class="view">
+ <div class="vh"><div><h2>Discover perfumes</h2><p class="mute small" style="margin:6px 0 0">Search any perfume in the world, see its notes, and add it to your collection.</p></div></div>
+
+ <section class="discover-hero" aria-label="Accorda fragrance discovery introduction">
+  <div class="dh-copy">
+   <p class="eyebrow">THE ART & SCIENCE OF FRAGRANCE</p>
+   <h2>Find your next<br><em>signature scent.</em></h2>
+   <p class="dh-lede">Explore the world of perfumery. Understand every note. Create a scent that is unmistakably yours.</p>
+   <div class="dh-meta"><span>01 &nbsp; DISCOVER</span><span>02 &nbsp; UNDERSTAND</span><span>03 &nbsp; LAYER</span></div>
+  </div>
+  <div class="dh-visual"><img src="photos/my-bottles/ysl-y-edp.jpg" alt="Y Eau de Parfum from the Accorda collection"><span class="dh-orbit orbit-one"></span><span class="dh-orbit orbit-two"></span><span class="dh-caption">A PERSONAL FRAGRANCE JOURNAL</span></div>
+ </section>
+ <div class="search-intro"><div><p class="eyebrow">FRAGRANCE ENCYCLOPEDIA</p><h3>What are you in the mood for?</h3><p class="mute small">Search by perfume, house, note or fragrance family.</p></div><span class="search-live"><i></i> WORLDWIDE SEARCH</span></div>
+ <div class="srow">
+  <input id="q" type="search" placeholder="Search a perfume or brand, e.g. Dior Sauvage" autocomplete="off" aria-label="Search perfumes">
+  <button class="scan" id="scanBtn" type="button" aria-label="Scan a bottle photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg><span>Scan</span></button>
+  <input id="scanFile" type="file" accept="image/*" hidden>
+ </div>
+ <div class="quick-search" aria-label="Popular searches">
+  <span>TRY</span><button type="button" data-search-chip="Jean Paul Gaultier">JPG</button><button type="button" data-search-chip="Yves Saint Laurent">YSL</button><button type="button" data-search-chip="Tom Ford">TOM FORD</button><button type="button" data-search-chip="Maison Francis Kurkdjian">MFK</button><button type="button" data-search-chip="Oud">OUD</button><button type="button" data-search-chip="Vanilla">VANILLA</button>
+ </div>
+ <div id="results"></div>
+ <p class="mute small" id="dbCount" style="margin:-8px 0 22px"></p>
+ <style>#lib{margin-bottom:30px}#lib:empty{display:none}.libh{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:18px}.libd{background:var(--card);border:1px solid var(--line);border-top:0;padding:4px 18px 16px}.libd:last-child{border-radius:0 0 22px 22px}.libd summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}.libt{background:none;border:0;cursor:pointer;color:inherit;font:inherit}.sw{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px}</style>
+ <div id="recs"></div>
+ <h3 style="font-size:30px;margin-bottom:10px">Browse by character</h3>
+ <div class="pick" id="famPick"></div>
+ <div id="exploreList" class="pgrid"></div>
+</section>
+</div></main>
+
+<style>
+dialog{border:0;border-radius:24px;padding:0;width:min(760px,calc(100vw - 20px));max-height:calc(100dvh - 28px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(6,18,18,.6)}
+.dh{background:linear-gradient(120deg,var(--pet),var(--pet2));color:#f7f4f5;padding:20px 22px;display:flex;gap:18px;align-items:flex-start}
+.dh .hero{width:min(36%,200px);aspect-ratio:3/4;border-radius:18px;overflow:hidden;background:radial-gradient(circle at 50% 35%,#ffffff,#f6f0f2);display:grid;place-items:center;flex:none}
+.dh .hero img{width:100%;height:100%;object-fit:cover}.dh .hero img.cat{object-fit:contain;background:#fff}.dh .hero svg{width:72%}
+.dh h2{font-size:clamp(28px,4.4vw,40px);color:#f7f4f5}
+.dh p{margin:6px 0 0;color:#dcd8de;font-size:14px}
+.badge{display:inline-block;font-size:12px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.12);margin-top:10px}
+.close{margin-left:auto;background:rgba(255,255,255,.12);border:0;color:#fff;width:44px;height:44px;border-radius:50%;font-size:22px;flex:none}
+.db{padding:20px 22px 24px}
+.tier{margin-bottom:18px}
+.tier h3{font-size:24px;margin-bottom:10px;display:flex;align-items:baseline;gap:10px}
+.tier h3 small{font-family:Jost,sans-serif;font-size:13px;color:var(--mute);font-weight:400}
+.nts{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:14px 8px}
+.nt{text-align:center;font-size:13px;line-height:1.25;font-weight:500}
+.nt i{display:grid;place-items:center;width:78px;height:78px;margin:0 auto 7px;border-radius:50%;background:radial-gradient(circle at 38% 30%,light-dark(#ffffff,#2c2c33),light-dark(#efe8df,#1c1c20));box-shadow:0 1px 0 light-dark(#fff,#353031) inset,0 8px 18px -10px rgba(38,38,44,.55),0 0 0 1px var(--line)}
+.nt i{position:relative}.nt i svg{width:56px;height:56px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.18))}
+.nt i.ph{overflow:hidden;background:#fff}.nt i.ph img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.nt i.sq{border-radius:16px;width:78px;height:96px;overflow:hidden}.nt i.sq svg{width:70%;height:auto}.nt i.sq.ph img{border-radius:0;object-fit:contain}
+.nedit{position:absolute;right:-4px;bottom:-2px;width:28px;height:28px;border-radius:50%;border:2px solid var(--card);background:var(--rose);color:#3a1220;font-weight:700;display:grid;place-items:center;font-size:15px;line-height:1;padding:0}
+.ar{display:grid;grid-template-columns:110px minmax(0,1fr) 40px;gap:10px;align-items:center;font-size:14px;margin:5px 0}
+.ar .bar i{background:currentColor}
+.sea{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 4px}
+.sea div{background:var(--tint);border-radius:14px;padding:8px;text-align:center;font-size:13px}
+.sea div b{display:block;font-size:24px;font-family:"Cormorant Garamond",Georgia,serif}
+.sea div.best{background:var(--pet);color:#f7f4f5}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+form .f{margin-bottom:12px}form label,.fl{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
+form input:not([type=radio]),form textarea,form select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px 12px;font-size:16px}
+form textarea{min-height:64px;resize:vertical}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.opts{display:flex;gap:8px;flex-wrap:wrap}
+.opts label{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 16px;border:1px solid var(--line);border-radius:999px;font-weight:500;cursor:pointer;margin:0}
+.opts label:has(input:checked){background:var(--pet);color:#f7f4f5;border-color:var(--pet)}
+.opts input{accent-color:var(--rose)}
+.scanimg{width:110px;aspect-ratio:3/4;border-radius:14px;object-fit:cover;flex:none}
+.wait{display:flex;gap:10px;align-items:center;padding:14px 0}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--tint);border-top-color:var(--rose);animation:sp 1s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(1turn)}}
+.hit{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.hit b{font-family:"Cormorant Garamond",Georgia,serif;font-size:21px;display:block;line-height:1.1}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:500;z-index:60;display:none;max-width:90vw;text-align:center}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="nreal" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+<feGaussianBlur in="SourceAlpha" stdDeviation="1.8" result="b"/>
+<feDiffuseLighting in="b" surfaceScale="2.6" diffuseConstant="1.05" lighting-color="#ffffff" result="d"><feDistantLight azimuth="225" elevation="52"/></feDiffuseLighting>
+<feComposite in="SourceGraphic" in2="d" operator="arithmetic" k1="1.1" k2="0" k3="0" k4="0" result="lit"/>
+<feSpecularLighting in="b" surfaceScale="3" specularConstant=".55" specularExponent="22" lighting-color="#ffffff" result="sp"><fePointLight x="14" y="6" z="40"/></feSpecularLighting>
+<feComposite in="sp" in2="SourceAlpha" operator="in" result="sp2"/>
+<feComposite in="lit" in2="sp2" operator="arithmetic" k1="0" k2="1" k3=".8" k4="0" result="shiny"/>
+<feComposite in="shiny" in2="SourceAlpha" operator="in" result="body"/>
+<feGaussianBlur in="SourceAlpha" stdDeviation="2" result="sb"/><feOffset in="sb" dx="1.5" dy="3" result="so"/>
+<feComponentTransfer in="so" result="sh"><feFuncA type="linear" slope=".28"/></feComponentTransfer>
+<feMerge><feMergeNode in="sh"/><feMergeNode in="body"/></feMerge></filter></defs></svg>
+<style>
+#detail{width:min(1040px,calc(100vw - 16px));max-height:calc(100dvh - 20px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--card)}
+.dbar{position:sticky;top:0;z-index:3;display:flex;justify-content:flex-end;padding:10px 12px 0;height:0}
+.close2{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:24px;line-height:1;box-shadow:0 6px 16px -8px rgba(0,0,0,.4)}
+.pg{padding:28px clamp(16px,4vw,40px) 30px}
+.phead{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(16px,4vw,44px);align-items:center}
+@media(max-width:640px){.phead{grid-template-columns:1fr}}
+.pimg{aspect-ratio:4/5;display:grid;place-items:center;background:radial-gradient(circle at 50% 38%,light-dark(#ffffff,#2c2c33),light-dark(#f7f2f4,#18181c));border-radius:22px;overflow:hidden}
+.pimg svg{width:68%;height:auto;filter:drop-shadow(0 18px 18px rgba(0,0,0,.14))}.pimg img{width:100%;height:100%;object-fit:contain}.pimg img.photo-wait{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-height:100px;padding:12px;color:var(--mute);font-size:12px;text-align:center;background:var(--tint)}.note-photo{display:flex;align-items:center;justify-content:center;overflow:hidden}.note-photo img{width:100%;height:100%;object-fit:cover}.bottle-wait{min-height:150px}.real-photo{object-fit:contain}.pimg img.cat{object-fit:contain;mix-blend-mode:multiply}
+.pbrand{font-size:15px;letter-spacing:.02em;color:var(--rose2);font-weight:600}
+.pinfo h2{font-size:clamp(36px,5vw,52px);margin-top:4px}
+.badge2{display:inline-block;font-size:12px;padding:3px 10px;border-radius:999px;background:var(--tint);margin-top:10px;color:var(--mute)}
+.sect{font-family:Jost,sans-serif;font-weight:600;font-size:15px;color:var(--mute);margin:24px 0 12px;text-align:left}
+.wearc .sect,.pyr .sect,.ppairs .sect{display:flex;align-items:center;gap:14px;text-align:center}
+.wearc .sect::before,.wearc .sect::after,.pyr .sect::before,.pyr .sect::after,.ppairs .sect::before,.ppairs .sect::after{content:"";flex:1;height:1px;background:var(--line)}
+.accb div{height:38px;border-radius:0 10px 10px 0;display:flex;align-items:center;justify-content:center;font-weight:500;font-size:15px;margin-bottom:3px;white-space:nowrap;overflow:hidden}
+.owned{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:color-mix(in srgb,var(--ok) 16%,var(--card));color:var(--ok);font-weight:600}
+.wearc{margin-top:26px;background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:4px 18px 18px}
+.wgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;text-align:center}
+@media(max-width:520px){.wgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.wgrid svg{width:38px;height:38px;display:block;margin:0 auto 4px}.wgrid span{font-size:14px;display:block}
+.wgrid i{display:block;height:7px;border-radius:9px;background:var(--tint);margin:6px 4px 2px;overflow:hidden}.wgrid i b{display:block;height:100%;border-radius:9px}
+.wgrid small{color:var(--mute);font-size:13px}
+.pyr{margin-top:20px}
+.tierc{margin-bottom:8px}
+.tierc h4{display:flex;align-items:center;gap:12px;font-family:Jost,sans-serif;font-weight:600;font-size:14px;margin:18px 0 12px;justify-content:center}
+.tierc h4::before,.tierc h4::after{content:"";flex:1;max-width:220px;height:1px;background:var(--line)}
+.tierc h4 span{text-align:center}.tierc h4 small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.ntc{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 14px}
+.ntc .nt{width:96px}
+.ntc .nt i{width:88px;height:88px;border-radius:16px;background:light-dark(#fff,#28282e);box-shadow:0 1px 0 var(--line),0 10px 20px -14px rgba(0,0,0,.45),0 0 0 1px var(--line)}
+.ntc .nt i svg{width:66px;height:66px}.ntc .nt i.ph img{border-radius:16px}
+.ppairs{margin-top:22px}
+a.btn{text-decoration:none;color:inherit}
+</style>
+<dialog id="detail"><div id="detailBody"></div></dialog>
+<dialog id="editor"><form id="edForm" method="dialog">
+ <div class="dh"><div><h2 id="edTitle">Add with your own notes</h2><p>Separate notes with commas. Copy them from the box or the brand's page.</p></div><button class="close" type="button" id="edClose" aria-label="Close">×</button></div>
+ <div class="db">
+  <div class="fr"><div class="f"><label for="edName">Name</label><input id="edName" required></div><div class="f"><label for="edBrand">Brand</label><input id="edBrand"></div></div>
+  <div class="fr"><div class="f"><label for="edConc">Concentration</label><select id="edConc"><option>EDT</option><option>EDP</option><option>Parfum</option><option>Extrait</option><option>EDC</option><option>Attar</option><option>Other</option></select></div><div class="f"><label for="edSize">Bottle size (ml)</label><input id="edSize" type="number" min="1" inputmode="numeric"></div></div>
+  <div class="f"><label for="edTop">Top notes</label><textarea id="edTop" placeholder="Bergamot, Pink pepper"></textarea></div>
+  <div class="f"><label for="edHeart">Heart notes</label><textarea id="edHeart" placeholder="Lavender, Iris"></textarea></div>
+  <div class="f"><label for="edBase">Base notes</label><textarea id="edBase" placeholder="Vanilla, Cedarwood, Musk"></textarea></div>
+  <div class="acts"><button class="btn p" type="submit">Save to shelf</button><button class="btn" type="button" id="edCancel">Cancel</button></div>
+ </div>
+</form></dialog>
+<dialog id="prof"><form id="pfForm" method="dialog">
+ <div class="dh"><div><h2>Your profile</h2><p>Helps Accorda tailor what it suggests. Only you can see it.</p></div><button class="close" type="button" id="pfClose" aria-label="Close">×</button></div>
+ <div class="db">
+  <div class="f"><span class="fl">I am</span><div class="opts"><label><input type="radio" name="pfG" id="pfF" value="female"> Female</label><label><input type="radio" name="pfG" id="pfM" value="male"> Male</label><label><input type="radio" name="pfG" id="pfN" value="none"> Prefer not to say</label></div></div>
+  <div class="fr"><div class="f"><label for="pfAge">Age</label><input id="pfAge" type="number" min="13" max="110" inputmode="numeric" required></div><div class="f"><label for="pfCity">City, for weather picks</label><input id="pfCity" placeholder="e.g. Bangalore" autocomplete="address-level2"></div></div>
+  <div class="f"><span class="fl">Suggest perfumes made for</span><div class="opts"><label><input type="radio" name="pfS" id="pfSw" value="f"> Women + unisex</label><label><input type="radio" name="pfS" id="pfSm" value="m"> Men + unisex</label><label><input type="radio" name="pfS" id="pfSa" value="a"> Everyone</label></div></div>
+  <div class="acts"><button class="btn p" type="submit">Save profile</button><button class="btn" type="button" id="libBtn" hidden>Manage photo library</button></div>
+ </div>
+</form></dialog>
+<dialog id="libDlg"><div class="dh"><div><h2>Photo library</h2><p>Photos you add here replace the drawings for everyone using Accorda.</p></div><button class="close" type="button" data-libclose aria-label="Close">×</button></div><div class="db"><div id="lib"></div></div></dialog>
+<input id="bulkFile" type="file" accept="image/*" multiple hidden>
+<dialog id="finder"><div id="finderBody"></div></dialog>
+<input id="photoFile" type="file" accept="image/*" hidden><input id="picFile" type="file" accept="image/*" hidden>
+<div id="toast" role="status"></div>
+
+<script>
+{
+/* ---------- Note database (own compilation from brand-published note lists) ----------
+ src: b = checked against brand or retailer listing, r = widely published pyramid, g = best guess, edit to match your bottle */
+const RAW=[
+['ferragamo-intense-leather','Ferragamo Intense Leather','Salvatore Ferragamo',2021,'EDP','Mandarin, Pink pepper, Clary sage','Red apple, Lily of the valley, Orris','Leather, Oakmoss, Musk','b'],
+['armani-code-edp','Armani Code Eau de Parfum','Giorgio Armani',2024,'EDP','Green mandarin, Bergamot','Tarragon, Cardamom','Tonka bean, Cedarwood','r'],
+['armani-code-parfum','Armani Code Parfum','Giorgio Armani',2022,'Parfum','Bergamot, Bergamot leaf','Iris, Clary sage, Aldehydes','Tonka bean, Cedarwood','b'],
+['irs-royal-black-oud','Royal Black Oud','IRS Perfume Factory',null,'Attar','Saffron, Rose','Oud, Patchouli','Amber, Leather, Musk','g'],
+['irs-baccarat-rouge','Baccarat Rouge (inspired)','IRS Perfume Factory',null,'EDP','Saffron, Jasmine','Amberwood, Ambergris','Fir resin, Cedarwood','g'],
+['irs-aventus','Creed Aventus (inspired)','IRS Perfume Factory',null,'EDP','Pineapple, Bergamot, Black currant, Apple','Birch, Patchouli, Jasmine, Rose','Musk, Oakmoss, Ambergris, Vanilla','g'],
+['guerlain-habit-rouge-prive','Habit Rouge Rouge Privé','Guerlain',2023,'EDP','Bergamot, Ginger','Orange blossom, Iris','Leather, Patchouli, Vanilla','b'],
+['prada-lhomme','L\'Homme Prada','Prada',2016,'EDT','Neroli, Black pepper, Cardamom, Carrot seeds','Iris, Violet, Geranium, Mate','Amber, Patchouli, Cedarwood, Sandalwood','r'],
+['dior-eau-sauvage','Eau Sauvage','Dior',1966,'EDT','Lemon, Basil, Bergamot, Rosemary','Jasmine, Rose, Carnation, Coriander, Orris root','Vetiver, Oakmoss, Musk, Patchouli','r'],
+['ysl-y-edp','Y Eau de Parfum','Yves Saint Laurent',2018,'EDP','Apple, Ginger, Bergamot','Sage, Juniper berries, Geranium','Amberwood, Tonka bean, Cedarwood, Vetiver, Olibanum','r'],
+['nr-bleu-noir-edp','For Him Bleu Noir Eau de Parfum','Narciso Rodriguez',2018,'EDP','Bergamot, Black pepper','Musk','Blue cedar, Ebony wood, Vetiver, Amber','b'],
+['lattafa-oud-for-glory','Bade\'e Al Oud: Oud for Glory','Lattafa',null,'EDP','Saffron, Nutmeg, Lavender','Agarwood, Patchouli','Oud, Patchouli, Musk','g'],
+['guerlain-vetiver-parfum','Vétiver Parfum','Guerlain',2024,'Parfum','Juniper berries, Bergamot, Coriander, Licorice','Vetiver, Nutmeg','Smoky notes, Tonka bean','b'],
+['tf-noir-extreme','Noir Extreme','Tom Ford',2015,'EDP','Cardamom, Nutmeg, Mandarin, Saffron, Neroli','Kulfi, Rose, Orange blossom, Jasmine, Mastic','Vanilla, Amber, Sandalwood, Woody notes','r'],
+['mancera-intense-cedrat-boise','Intense Cedrat Boisé','Mancera',2021,'Extrait','Sicilian citrus, Black currant, Spices','Jasmine, Patchouli, Leather','Ambergris, White musk, Vanilla, Oakmoss','b'],
+['royal-dema-fougere','Dema Fougère','Royal',null,'EDT','Lavender, Bergamot','Geranium, Sage','Tonka bean, Oakmoss, Musk','g'],
+['davidoff-cool-water','Cool Water','Davidoff',1988,'EDT','Mint, Lavender, Coriander, Green notes, Rosemary, Sea water','Geranium, Neroli, Jasmine, Sandalwood','Musk, Tobacco, Amber, Cedarwood, Oakmoss','r'],
+['issey-le-sel','Le Sel d\'Issey','Issey Miyake',2024,'EDT','Salt accord, Ginger','Marine seaweed, Sand vetiver','Cedarwood, Oakmoss','b'],
+['creed-aventus','Aventus','Creed',2010,'EDP','Pineapple, Bergamot, Black currant, Apple','Birch, Patchouli, Jasmine, Rose','Musk, Oakmoss, Ambergris, Vanilla','r'],
+['mfk-br540','Baccarat Rouge 540','Maison Francis Kurkdjian',2015,'EDP','Saffron, Jasmine','Amberwood, Ambergris','Fir resin, Cedarwood','r'],
+['dior-sauvage-edt','Sauvage','Dior',2015,'EDT','Bergamot, Pepper','Sichuan pepper, Lavender, Pink pepper, Vetiver, Patchouli, Geranium, Elemi','Ambroxan, Cedarwood, Labdanum','r'],
+['dior-sauvage-elixir','Sauvage Elixir','Dior',2021,'Parfum','Cinnamon, Nutmeg, Cardamom, Grapefruit','Lavender','Licorice, Sandalwood, Amber, Patchouli, Vetiver','r'],
+['chanel-bleu-edp','Bleu de Chanel Eau de Parfum','Chanel',2014,'EDP','Grapefruit, Lemon, Mint, Pink pepper, Bergamot, Coriander','Ginger, Nutmeg, Jasmine','Incense, Amber, Cedarwood, Sandalwood, Patchouli, Labdanum','r'],
+['chanel-allure-sport','Allure Homme Sport','Chanel',2004,'EDT','Orange, Sea notes, Aldehydes, Blood mandarin','Pepper, Neroli, Cedarwood','Tonka bean, Vanilla, Musk, Amber, Vetiver, Elemi','r'],
+['adg-edt','Acqua di Giò','Giorgio Armani',1996,'EDT','Lime, Lemon, Bergamot, Mandarin, Neroli','Sea notes, Jasmine, Calone, Peach, Freesia, Rosemary','White musk, Cedarwood, Oakmoss, Patchouli, Amber','r'],
+['adg-profumo','Acqua di Giò Profumo','Giorgio Armani',2015,'Parfum','Sea notes, Bergamot','Rosemary, Sage, Geranium','Incense, Patchouli','r'],
+['ysl-lndlh','La Nuit de L\'Homme','Yves Saint Laurent',2009,'EDT','Cardamom','Lavender, Cedarwood, Bergamot','Vetiver, Caraway','r'],
+['versace-eros','Eros','Versace',2012,'EDT','Mint, Green apple, Lemon','Tonka bean, Ambroxan, Geranium','Vanilla, Vetiver, Oakmoss, Cedarwood','r'],
+['jpg-le-male','Le Male','Jean Paul Gaultier',1995,'EDT','Mint, Lavender, Cardamom, Bergamot, Artemisia','Cinnamon, Orange blossom, Cumin','Vanilla, Tonka bean, Amber, Sandalwood, Cedarwood','r'],
+['jpg-le-male-parfum','Le Male Le Parfum','Jean Paul Gaultier',2020,'EDP','Cardamom','Lavender, Iris','Vanilla, Woody notes','r'],
+['jpg-ultra-male','Ultra Male','Jean Paul Gaultier',2015,'EDT','Pear, Lavender, Mint, Bergamot, Lemon','Cinnamon, Clary sage, Caraway','Vanilla, Amber, Patchouli, Cedarwood','r'],
+['jpg-le-male-elixir','Le Male Elixir','Jean Paul Gaultier',2023,'Parfum','Lavender, Mint','Vanilla, Benzoin','Honey, Tonka bean, Tobacco','r'],
+['jpg-le-beau','Le Beau','Jean Paul Gaultier',2019,'EDT','Bergamot','Coconut','Tonka bean','r'],
+['jpg-le-beau-parfum','Le Beau Le Parfum','Jean Paul Gaultier',2022,'EDP','Pineapple, Iris, Cypress, Ginger','Coconut, Woody notes','Tonka bean, Ambergris, Sandalwood','r'],
+['jpg-scandal-homme','Scandal pour Homme','Jean Paul Gaultier',2021,'EDT','Clary sage, Mandarin','Caramel, Tonka bean','Vetiver','r'],
+['pr-1-million','1 Million','Paco Rabanne',2008,'EDT','Grapefruit, Mint, Blood mandarin','Rose, Cinnamon, Spices','Leather, Amber, Woody notes, Patchouli','r'],
+['dior-homme-intense','Dior Homme Intense','Dior',2011,'EDP','Lavender','Iris, Ambrette, Pear','Cedarwood, Vetiver','r'],
+['hermes-terre','Terre d\'Hermès','Hermès',2006,'EDT','Orange, Grapefruit','Pepper, Pelargonium, Flint','Vetiver, Cedarwood, Patchouli, Benzoin','r'],
+['tf-oud-wood','Oud Wood','Tom Ford',2007,'EDP','Rosewood, Cardamom, Chinese pepper','Oud, Sandalwood, Vetiver','Tonka bean, Vanilla, Amber','r'],
+['tf-tobacco-vanille','Tobacco Vanille','Tom Ford',2007,'EDP','Tobacco leaf, Spices','Vanilla, Cacao, Tonka bean, Tobacco blossom','Dried fruits, Woody notes','r'],
+['tf-ombre-leather','Ombré Leather','Tom Ford',2018,'EDP','Cardamom','Leather, Jasmine','Amber, Moss, Patchouli','r'],
+['tf-lost-cherry','Lost Cherry','Tom Ford',2018,'EDP','Black cherry, Cherry liqueur, Bitter almond','Rose, Jasmine','Peru balsam, Tonka bean, Sandalwood, Vetiver, Cedarwood','r'],
+['tf-black-orchid','Black Orchid','Tom Ford',2006,'EDP','Truffle, Gardenia, Black currant, Ylang-ylang, Bergamot','Orchid, Spices, Fruity notes, Lotus','Chocolate, Patchouli, Vanilla, Incense, Sandalwood, Vetiver','r'],
+['chanel-coco-mlle','Coco Mademoiselle','Chanel',2001,'EDP','Orange, Mandarin, Orange blossom, Bergamot','Mimosa, Jasmine, Rose, Ylang-ylang','White musk, Vanilla, Vetiver, Tonka bean, Patchouli','r'],
+['chanel-no5-edp','N°5 Eau de Parfum','Chanel',1986,'EDP','Aldehydes, Ylang-ylang, Neroli, Bergamot, Peach','Iris, Jasmine, Rose, Lily of the valley','Amber, Sandalwood, Musk, Vanilla, Vetiver, Patchouli','r'],
+['lancome-lveb','La Vie Est Belle','Lancôme',2012,'EDP','Black currant, Pear','Iris, Jasmine, Orange blossom','Praline, Vanilla, Patchouli, Tonka bean','r'],
+['ysl-black-opium','Black Opium','Yves Saint Laurent',2014,'EDP','Pear, Pink pepper, Orange blossom','Coffee, Jasmine, Bitter almond, Licorice','Vanilla, Patchouli, Cedarwood, Cashmere wood','r'],
+['ysl-libre','Libre','Yves Saint Laurent',2019,'EDP','Lavender, Mandarin, Black currant, Petitgrain','Lavender, Orange blossom, Jasmine','Vanilla, Musk, Cedarwood, Ambergris','r'],
+['dior-jadore','J\'adore','Dior',1999,'EDP','Pear, Melon, Magnolia, Peach, Mandarin, Bergamot','Jasmine, Lily of the valley, Tuberose, Freesia, Rose, Orchid','Musk, Vanilla, Blackberry, Cedarwood','r'],
+['ch-good-girl','Good Girl','Carolina Herrera',2016,'EDP','Almond, Coffee, Bergamot, Lemon','Tuberose, Jasmine, Orange blossom, Rose, Orris','Tonka bean, Cacao, Vanilla, Praline, Sandalwood, Musk, Cinnamon','r'],
+['vr-spicebomb-extreme','Spicebomb Extreme','Viktor&Rolf',2015,'EDP','Black pepper, Grapefruit','Cinnamon, Caraway, Lavender, Saffron','Tobacco, Vanilla','r'],
+['lelabo-santal33','Santal 33','Le Labo',2011,'EDP','Violet, Cardamom','Iris, Papyrus, Leather','Sandalwood, Cedarwood, Ambrox','r'],
+['mm-jazz-club','Replica Jazz Club','Maison Margiela',2013,'EDT','Pink pepper, Neroli, Lemon','Rum, Clary sage, Vetiver','Tobacco leaf, Vanilla, Styrax','r'],
+['mm-fireplace','Replica By the Fireplace','Maison Margiela',2015,'EDT','Clove, Pink pepper, Orange blossom','Chestnut, Guaiac wood, Juniper','Vanilla, Peru balsam, Cashmeran','r'],
+['xerjoff-naxos','Naxos','Xerjoff',2015,'EDP','Lavender, Bergamot, Lemon','Honey, Cinnamon, Cashmeran, Jasmine','Tobacco leaf, Tonka bean, Vanilla','r'],
+['pdm-layton','Layton','Parfums de Marly',2016,'EDP','Apple, Lavender, Bergamot, Mandarin','Geranium, Violet, Jasmine','Vanilla, Cardamom, Sandalwood, Pepper, Patchouli, Guaiac wood','r'],
+['pdm-herod','Herod','Parfums de Marly',2012,'EDP','Cinnamon, Pepper','Tobacco leaf, Osmanthus, Incense','Vanilla, Musk, Cypriol, Cedarwood, Labdanum','r'],
+['kilian-angels-share','Angels\' Share','Kilian',2020,'EDP','Cognac','Cinnamon, Tonka bean, Oak','Praline, Vanilla, Sandalwood','r'],
+['initio-ofg','Oud for Greatness','Initio',2018,'EDP','Saffron, Nutmeg, Lavender','Agarwood','Patchouli, Musk','r'],
+['lattafa-khamrah','Khamrah','Lattafa',2022,'EDP','Cinnamon, Nutmeg, Bergamot','Dates, Praline, Tuberose','Vanilla, Tonka bean, Amberwood, Myrrh, Benzoin, Akigalawood','r'],
+['lattafa-asad','Asad','Lattafa',2021,'EDP','Black pepper, Pineapple, Tobacco','Coffee, Patchouli, Iris','Vanilla, Amber, Dry wood, Benzoin, Labdanum','r'],
+['armaf-cdnim','Club de Nuit Intense Man','Armaf',2015,'EDT','Lemon, Pineapple, Bergamot, Black currant, Apple','Birch, Jasmine, Rose','Musk, Ambergris, Patchouli, Vanilla','r'],
+['rasasi-hawas','Hawas for Him','Rasasi',2015,'EDP','Apple, Bergamot, Lemon, Cinnamon','Plum, Orange blossom, Cardamom','Ambergris, Musk, Patchouli, Driftwood','r'],
+['givenchy-linterdit','L\'Interdit','Givenchy',2018,'EDP','Pear, Bergamot','Orange blossom, Jasmine, Tuberose','Patchouli, Vetiver, Ambroxan, Vanilla','r'],
+['jm-wood-sage','Wood Sage & Sea Salt','Jo Malone London',2014,'Cologne','Ambrette seeds','Sea salt','Sage, Seaweed','r'],
+['jm-pear-freesia','English Pear & Freesia','Jo Malone London',2010,'Cologne','Pear, Melon','Freesia, Rose','Patchouli, Rhubarb, White musk, Amber','r'],
+['montblanc-explorer','Explorer','Montblanc',2019,'EDP','Bergamot, Pink pepper, Clary sage','Vetiver, Leather','Ambroxan, Cacao, Patchouli','r'],
+['ck-one','CK One','Calvin Klein',1994,'EDT','Lemon, Green notes, Bergamot, Pineapple, Mandarin, Cardamom','Lily of the valley, Jasmine, Violet, Nutmeg, Rose, Orris','Green accord, Musk, Cedarwood, Sandalwood, Oakmoss, Amber','r'],
+['boss-bottled','Boss Bottled','Hugo Boss',1998,'EDT','Apple, Plum, Lemon, Bergamot, Geranium','Cinnamon, Mahogany, Carnation','Vanilla, Sandalwood, Cedarwood, Vetiver, Olive wood','r'],
+['mancera-cedrat-boise','Cedrat Boisé','Mancera',2011,'EDP','Lemon, Black currant, Spices, Bergamot','Fruity notes, Jasmine, Patchouli','Leather, Sandalwood, Vanilla, White musk, Oakmoss','r'],
+['guerlain-shalimar-edp','Shalimar Eau de Parfum','Guerlain',1990,'EDP','Bergamot, Citrus notes','Iris, Jasmine, Rose','Vanilla, Balsam notes, Tonka bean','b'],
+['guerlain-habit-rouge','Habit Rouge Eau de Toilette','Guerlain',1965,'EDT','Bergamot, Lemon, Orange, Mandarin, Rosewood','Patchouli, Rose, Carnation, Cinnamon, Sandalwood','Vanilla, Leather, Amber, Tonka bean, Benzoin','r'],
+['guerlain-vetiver-edt','Vétiver Eau de Toilette','Guerlain',1959,'EDT','Orange, Bergamot, Lemon','Nutmeg, Pepper','Vetiver, Tonka bean, Tobacco','b'],
+['issey-leau-homme','L\'Eau d\'Issey pour Homme','Issey Miyake',1994,'EDT','Yuzu, Lemon, Bergamot, Mandarin, Cypress, Coriander, Tarragon, Sage','Nutmeg, Lily, Cinnamon, Geranium, Saffron, Water lily','Tobacco, Vetiver, Amber, Musk, Cedarwood, Sandalwood','r'],
+['ag-cloud','Cloud','Ariana Grande',2018,'EDP','Lavender, Pear, Bergamot','Whipped cream, Praline, Coconut, Vanilla orchid','Musk, Woody notes','r'],
+['byredo-gypsy-water','Gypsy Water','Byredo',2008,'EDP','Bergamot, Lemon, Pepper, Juniper berries','Incense, Pine needles, Orris','Amber, Vanilla, Sandalwood','r'],
+['diptyque-philosykos','Philosykos','Diptyque',1996,'EDT','Fig leaf','Fig, Coconut','Fig tree wood, Cedarwood','r']
+];
+const OWNED=[['ferragamo-intense-leather',50],['armani-code-edp',125],['irs-royal-black-oud',null],['irs-baccarat-rouge',null],['irs-aventus',null],['guerlain-habit-rouge-prive',100],['prada-lhomme',100],['dior-eau-sauvage',100],['ysl-y-edp',60],['nr-bleu-noir-edp',100],['lattafa-oud-for-glory',null],['guerlain-vetiver-parfum',100],['tf-noir-extreme',50],['mancera-intense-cedrat-boise',120],['royal-dema-fougere',30],['davidoff-cool-water',200],['issey-le-sel',null]];
+const SPLIT=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
+const DB=RAW.map(r=>({id:r[0],name:r[1],brand:r[2],year:r[3],conc:r[4],top:SPLIT(r[5]),heart:SPLIT(r[6]),base:SPLIT(r[7]),src:r[8]}));
+const BYID=Object.fromEntries(DB.map(p=>[p.id,p]));
+const SRC={b:'Notes checked against the brand listing',r:'Published note pyramid',s:'Verified notes from Scento (CC BY 4.0)',g:'Best guess: edit the notes to match your bottle',u:'Your own notes'};
+
+/* ---------- Accords ---------- */
+const ACC={citrus:['Citrus','#e9b824',.1],fresh:['Fresh & marine','#3fa7c9',.05],green:['Green','#5f9e47',.15],aromatic:['Aromatic','#8a7fc7',.25],fruity:['Fruity','#e86f5c',.3],floral:['Floral','#e07fa6',.4],freshspice:['Fresh spicy','#d98b3a',.35],powdery:['Powdery','#b398c9',.5],musk:['Musky','#a99a8c',.5],woody:['Woody','#8a5a3c',.6],earthy:['Earthy','#6b7440',.65],warmspice:['Warm spicy','#b5532b',.75],leather:['Leather','#6a4330',.8],gourmand:['Sweet','#cf9a5e',.85],amber:['Amber & resin','#c7801a',.85],smoky:['Smoky','#76706e',.9],oud:['Oud','#4a2a38',1]};
+const RULES=[
+['citrus',/bergamot|lemon|lime|mandarin|grapefruit|yuzu|citrus|cedrat|citron|petitgrain|tangerine|orange(?! blossom)/],
+['floral',/rose(?!mary|wood)|jasmin|lily|freesia|peony|magnolia|ylang|geranium|pelargonium|carnation|violet(?! leaf)|orchid|mimosa|osmanthus|cyclamen|hyacinth|lotus|tuberose|gardenia|orange blossom|neroli|flower|floral|heliotrope/],
+['fruity',/apple|pear|currant|cassis|peach|plum|cherry|melon|blackberry|raspberry|strawberry|fig(?! leaf| tree)|passion|apricot|dates|fruit|papaya|rhubarb|mango/],
+['fresh',/sea|marine|aquatic|water|calone|salt|seaweed|algae|ozon|mint|aldehyde|mineral|flint/],
+['green',/green|leaf|leaves|galbanum|tea\b|mate|basil|grass|tarragon|estragon|cucumber|carrot|pine needle/],
+['aromatic',/lavender|sage|rosemary|artemisia|thyme|basil|juniper|mint|tarragon|cypress|coriander|caraway|fern|foug|herb/],
+['freshspice',/pepper|cardamom|ginger|coriander|juniper|elemi/],
+['warmspice',/cinnamon|clove|nutmeg|saffron|cumin|spice|licorice|anise/],
+['gourmand',/vanill|tonka|praline|caramel|chocolate|cacao|cocoa|coffee|honey|almond|sugar|cream|kulfi|cognac|rum\b|liqueur|chestnut|coconut|dates|speculoos/],
+['powdery',/iris|orris|violet|heliotrope|powder|ambrette|mimosa/],
+['woody',/cedar|sandal|vetiver|guaiac|wood|oak(?!moss)|cypress|birch|pine|fir\b|ebony|cashmere|cashmeran|papyrus|cypriol|mahogany|olive/],
+['amber',/amber|labdanum|benzoin|incense|myrrh|olibanum|frankincense|ambrox|resin|balsam|styrax|opoponax|elemi|mastic|tolu/],
+['leather',/leather|suede|birch|castoreum/],
+['oud',/oud|agarwood/],
+['musk',/musk|civet|ambrette/],
+['earthy',/moss|patchouli|earthy|truffle|vetiver|carrot/],
+['smoky',/smok|tobacco|incense|birch|cade/]];
+const CANON=[['vanilla',/vanill/],['tonka',/tonka|coumarin/],['vetiver',/vetiver/],['cedar',/cedar/],['sandalwood',/sandal/],['bergamot',/bergamot/],['lemon',/lemon|citrus|cedrat|citron/],['mandarin',/mandarin|tangerine|orange(?! blossom)/],['grapefruit',/grapefruit/],['lavender',/lavender/],['sage',/sage/],['leather',/leather|suede/],['oud',/oud|agarwood/],['rose',/rose(?!mary|wood)/],['jasmine',/jasmin/],['iris',/iris|orris/],['patchouli',/patchouli/],['amber',/amber(?!gris|wood)|labdanum|benzoin/],['musk',/musk/],['pepper',/pepper/],['cardamom',/cardamom/],['saffron',/saffron/],['oakmoss',/moss/],['incense',/incense|olibanum|frankincense/],['apple',/apple/],['tobacco',/tobacco/],['ginger',/ginger/],['nutmeg',/nutmeg/],['cinnamon',/cinnamon/],['orange blossom',/neroli|orange blossom/],['geranium',/geranium|pelargonium/],['mint',/mint/],['sea notes',/sea|marine|salt|seaweed|calone/],['ambergris',/ambergris|ambrox|amberwood/],['coffee',/coffee/],['juniper',/juniper/],['birch',/birch/],['black currant',/currant|cassis/]];
+const SEAS={citrus:[.8,1,.2,.1],fresh:[.6,1,.1,0],green:[1,.7,.3,.1],aromatic:[.7,.6,.6,.4],fruity:[.9,.7,.4,.2],floral:[1,.5,.4,.3],freshspice:[.6,.5,.7,.5],powdery:[.8,.3,.6,.6],musk:[.6,.4,.6,.6],woody:[.5,.3,.9,.8],earthy:[.4,.2,.9,.7],warmspice:[.2,0,.9,1],leather:[.2,0,.9,.9],gourmand:[.2,0,.8,1],amber:[.2,0,.8,1],smoky:[.1,0,.8,1],oud:[.1,0,.7,1]};
+const SNAME=['Spring','Summer','Autumn','Winter'];
+const DAYW={citrus:1,fresh:1,green:1,aromatic:.8,fruity:.6,floral:.6,freshspice:.6,powdery:.5,musk:.4,woody:.5,earthy:.4,warmspice:.3,leather:.3,gourmand:.2,amber:.2,smoky:.15,oud:.15};
+
+const cache=new Map();
+function profile(p){
+ const key=p.id+'|'+p.top.join()+p.heart.join()+p.base.join();
+ if(cache.has(key))return cache.get(key);
+ const v={};let tot=0;const canon=new Set();
+ [[p.top,.6],[p.heart,.9],[p.base,1.1]].forEach(([arr,w])=>arr.forEach(n=>{const s=n.toLowerCase();const hit=RULES.filter(r=>r[1].test(s)).map(r=>r[0]);hit.forEach(a=>{v[a]=(v[a]||0)+w/hit.length});if(hit.length)tot+=w;CANON.forEach(c=>{if(c[1].test(s))canon.add(c[0])})}));
+ Object.keys(v).forEach(k=>v[k]/=tot||1);
+ let heavy=Object.entries(v).reduce((s,[k,x])=>s+x*ACC[k][2],0);
+ if(/parfum$|extrait|attar/i.test(p.conc||''))heavy+=.06;if(/edt|edc|cologne/i.test(p.conc||''))heavy-=.04;
+ const seas=SNAME.map((_,i)=>Object.entries(v).reduce((s,[k,x])=>s+x*SEAS[k][i],0));
+ const day=Object.entries(v).reduce((s,[k,x])=>s+x*DAYW[k],0);
+ const dom=Object.entries(v).sort((a,b)=>b[1]-a[1]);
+ const out={v,heavy:Math.max(0,Math.min(1,heavy)),seas,day,dom,canon};
+ cache.set(key,out);return out;
+}
+const cos=(a,b)=>{let d=0,na=0,nb=0;Object.keys(ACC).forEach(k=>{const x=a[k]||0,y=b[k]||0;d+=x*y;na+=x*x;nb+=y*y});return d/(Math.sqrt(na*nb)||1)};
+const has=(P,k,t=.1)=>(P.v[k]||0)>=t;
+function pair(a,b){
+ const A=profile(a),B=profile(b);const sim=cos(A.v,B.v);const diff=Math.abs(A.heavy-B.heavy);
+ let s=42;const why=[];const shared=[...A.canon].filter(x=>B.canon.has(x));
+ if(shared.length){s+=Math.min(9,shared.length*3);why.push('Shared notes act as a bridge: '+shared.slice(0,4).join(', ')+'.')}
+ s+=12*Math.max(0,1-Math.abs(sim-.5)/.5);
+ if(sim>.86){s-=16;why.push('They are very alike, so layering adds little. Wear one or the other.')}
+ else if(sim>=.3&&sim<=.72)why.push('Different enough to add something, close enough to blend.');
+ else if(sim<.2&&!shared.length){s-=4;why.push('Little in common, so they may smell like two separate perfumes.')}
+ const ct=Math.max(0,1-Math.abs(diff-.3)/.3);s+=14*ct;
+ if(ct>.4)why.push('A lighter one over a deeper one gives the blend a bright opening and a long dry-down.');
+ const X=(k1,k2,t=.1)=>(has(A,k1,t)&&has(B,k2,t))||(has(B,k1,t)&&has(A,k2,t));
+ const rules=[
+  [()=>X('citrus','woody')||X('citrus','amber')||X('fresh','woody'),9,'Citrus or marine freshness lifts a woody or amber base.'],
+  [()=>X('aromatic','gourmand'),10,'Lavender and herbs with vanilla or tonka is a classic pairing.'],
+  [()=>X('floral','oud',.08),12,'Rose and florals soften oud, a well-loved pairing.'],
+  [()=>X('powdery','leather',.06),9,'Iris with leather reads as soft suede.'],
+  [()=>X('gourmand','smoky',.06),8,'Vanilla with tobacco or smoke gives a warm, boozy depth.'],
+  [()=>X('fruity','woody')||X('fruity','leather',.06),6,'Fruit over woods or leather keeps the blend lively.'],
+  [()=>X('citrus','oud',.08)||X('freshspice','oud',.08),7,'Citrus or fresh spice brightens dark oud.'],
+  [()=>X('warmspice','citrus'),5,'Warm spice and citrus play off each other.'],
+  [()=>X('fresh','earthy'),5,'Marine notes over moss and vetiver smell like a coastline.']];
+ rules.filter(([f])=>f()).sort((x,y)=>y[1]-x[1]).slice(0,2).forEach(([f,pt,t])=>{s+=pt;why.push(t)});
+ const clash=[
+  [()=>X('fresh','gourmand',.14),-14,'Marine notes with sweet vanilla or tonka can turn sour or soapy. Test on skin first.'],
+  [()=>A.heavy>.66&&B.heavy>.66,-12,'Both are heavy, so together they can feel dense and loud. Use one spray each.'],
+  [()=>has(A,'oud',.08)&&has(B,'oud',.08),-8,'Two ouds compete with each other.'],
+  [()=>has(A,'gourmand',.22)&&has(B,'gourmand',.22),-7,'Two sweet perfumes can become cloying.'],
+  [()=>X('fresh','leather',.1),-6,'Aquatic notes and leather rarely meet well.']];
+ clash.forEach(([f,pt,t])=>{if(f()){s+=pt;why.push(t)}});
+ const raw=s;s=Math.round(Math.max(15,Math.min(96,s)));
+ const [heavy,light]=A.heavy>=B.heavy?[a,b]:[b,a];
+ const how=diff<.08?`Spray them side by side: ${heavy.name} on one wrist and the chest, ${light.name} on the other wrist and the neck.`:`Apply ${heavy.name} first (one spray on the chest or inner arms), let it dry for a minute, then ${light.name} on top at the neck${diff>.3?' (two sprays, so it isn\'t buried)':''}.`;
+ const verdict=s>=80?['Excellent match','#2f8f5b']:s>=66?['Good match','#5f9e47']:s>=52?['Worth a try','#d98b3a']:['Likely to clash','#c0392b'];
+ return {s,raw,why,how,verdict,season:SNAME.map((_,i)=>(A.seas[i]+B.seas[i])/2)};
+}
+
+/* ---------- Blend description: how the layered pair develops on skin ---------- */
+const ADJ={citrus:['bright and zesty','a zesty lift'],fresh:['airy and clean, like sea spray','a cool, salty breeze'],green:['crisp and leafy','a green snap'],aromatic:['herbal and clean','an herbal, barbershop freshness'],fruity:['juicy and fruity','a juicy note'],floral:['softly floral','a floral softness'],freshspice:['peppery and sparkling','a peppery edge'],powdery:['soft and powdery','a powdery, suede-like softness'],musk:['clean and skin-like','a soft musky haze'],woody:['dry and woody','a polished-wood backbone'],earthy:['earthy and mossy','an earthy depth'],warmspice:['warm and spiced','a warm spice glow'],leather:['smooth and leathery','a leathery edge'],gourmand:['creamy and sweet','a creamy sweetness'],amber:['warm and resinous','an amber glow'],smoky:['smoky and dark','a wisp of smoke'],oud:['deep and dark with oud','a dark oud richness']};
+const list=a=>a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+const accOf=n=>{const s=n.toLowerCase();return RULES.filter(r=>r[1].test(s)).map(r=>r[0])};
+function phase(parts){
+ const m=new Map();
+ parts.forEach(([arr,w])=>arr.forEach(n=>{const k=n.toLowerCase().replace(/^(sicilian|calabrian|italian|white|blue|sand|green|red|black|dry|natural)\s+/,'').replace(/\s+(accord|notes?|absolute|essence)$/,'');const o=m.get(k)||{n:n.toLowerCase(),w:0,acc:accOf(n)};o.w+=w;m.set(k,o)}));
+ const notes=[...m.values()].sort((x,y)=>y.w-x.w);if(!notes.length)return null;
+ const tally={};notes.forEach(o=>o.acc.forEach(a=>tally[a]=(tally[a]||0)+o.w/o.acc.length));
+ const dom=Object.entries(tally).sort((x,y)=>y[1]-x[1]).map(x=>x[0]);
+ const d1=dom[0],d2=dom[1];
+ const main=notes.filter(o=>o.acc.includes(d1)).slice(0,3).map(o=>o.n);
+ const sec=d2?notes.filter(o=>o.acc.includes(d2)&&!main.includes(o.n)).slice(0,2).map(o=>o.n):[];
+ return {d1,d2,main:main.length?main:notes.slice(0,3).map(o=>o.n),sec,tally};
+}
+function story(a,b){
+ const A=profile(a),B=profile(b);const [H,L,HP,LP]=A.heavy>=B.heavy?[a,b,A,B]:[b,a,B,A];
+ const op=phase([[L.top,1],[H.top,.6]]),he=phase([[L.heart,1],[H.heart,1]]),dr=phase([[H.base,1],[L.base,.6]]);
+ const add=p=>p&&p.sec.length&&p.d2?`, with ${list(p.sec)} adding ${ADJ[p.d2][1]}`:'';
+ const lead=p=>p&&p.d1?ADJ[p.d1][0]:'balanced';
+ const steps=[];
+ const side=Math.abs(HP.heavy-LP.heavy)<.08;
+ if(op)steps.push(['Opening','first 30 minutes',`Opens ${lead(op)}: ${list(op.main)}${add(op)}. ${side?'Both are about the same weight, so they open together.':L.name+' leads here because it sits on top.'}`]);
+ if(he)steps.push(['Heart','30 minutes to 3 hours',`It turns ${lead(he)}: ${list(he.main)}${add(he)}. Both perfumes are working together at this point.`]);
+ if(dr)steps.push(['Dry-down','3 hours on',`It settles ${lead(dr)}: ${list(dr.main)}${add(dr)}. ${H.name} carries the trail from here.`]);
+ const blend={};Object.keys(ACC).forEach(k=>{const x=(HP.v[k]||0)*.55+(LP.v[k]||0)*.45;if(x>0)blend[k]=x});
+ const top=Object.entries(blend).sort((x,y)=>y[1]-x[1]).slice(0,4);
+ const hv=HP.heavy*.55+LP.heavy*.45,day=HP.day*.55+LP.day*.45;
+ const occ=hv<.4?'daytime, the office and warm weather':hv<.62?(day>.5?'all-day wear, lunches and smart-casual evenings':'dinners and evenings out'):'evenings, cool weather and date nights';
+ const last=HP.heavy>.7?'8 hours or more':HP.heavy>.5?'about 6 to 8 hours':'about 4 to 6 hours';
+ const kH=HP.dom[0]?HP.dom[0][0]:'woody';const kL=(LP.dom.find(([k])=>k!==kH)||LP.dom[0]||['citrus'])[0];
+ const overall=`Overall a ${list(top.slice(0,3).map(([k])=>ACC[k][0].toLowerCase()))} blend: ${L.name} brings ${ADJ[kL][1]}, ${H.name} brings ${ADJ[kH][1]}. Good for ${occ}; expect ${last} on skin.`;
+ return {steps,top,overall};
+}
+
+/* Perfumes the person doesn't own that would layer well */
+const findP=id=>{const x=shelf().find(s=>s.p.id===id);return x?x.p:BYID[id]};
+function recsFor(p,n){return DB.filter(q=>q.id!==p.id&&!owns(q.id)&&okAud(q)&&cos(profile(p).v,profile(q).v)<.86).map(q=>({q,r:pair(p,q)})).sort((x,y)=>(y.r.raw+wxBoost(y.q))-(x.r.raw+wxBoost(x.q))).slice(0,n)}
+function shelfRecs(n){
+ const S=shelf().map(x=>x.p);if(!S.length)return[];
+ const cover={};S.forEach(p=>Object.entries(profile(p).v).forEach(([k,x])=>cover[k]=Math.max(cover[k]||0,x)));
+ return DB.filter(q=>!owns(q.id)&&okAud(q)&&!S.some(p=>cos(profile(p).v,profile(q).v)>.9)).map(q=>{
+  const sc=S.map(p=>({p,r:pair(q,p)})).sort((x,y)=>y.r.raw-x.r.raw);
+  const gaps=profile(q).dom.slice(0,3).filter(([k,x])=>x>.12&&(cover[k]||0)<.08).map(([k])=>ACC[k][0].toLowerCase());
+  const k=(sc[0].r.raw+(sc[1]?sc[1].r.raw:sc[0].r.raw))/2+gaps.length*6+wxBoost(q);
+  return {q,best:sc.slice(0,2),gaps,k};
+ }).sort((x,y)=>y.k-x.k).slice(0,n);
+}
+
+/* ---------- Audience, extra source labels ---------- */
+const WOMEN='chanel-coco-mlle chanel-no5-edp lancome-lveb ysl-black-opium ysl-libre dior-jadore ch-good-girl givenchy-linterdit ag-cloud'.split(' ');
+const UNI='mfk-br540 irs-baccarat-rouge irs-royal-black-oud lattafa-oud-for-glory tf-oud-wood tf-tobacco-vanille tf-ombre-leather tf-lost-cherry tf-black-orchid lelabo-santal33 mm-fireplace xerjoff-naxos kilian-angels-share initio-ofg lattafa-khamrah jm-wood-sage jm-pear-freesia byredo-gypsy-water diptyque-philosykos ck-one mancera-cedrat-boise mancera-intense-cedrat-boise'.split(' ');
+DB.forEach(p=>p.aud=WOMEN.includes(p.id)?'f':UNI.includes(p.id)?'u':'m');
+SRC.ai='Notes found by AI search: check them against your box';
+const AUDN={f:'For women',m:'For men',u:'Unisex'};
+let prof=null;
+function okAud(q){const s=prof&&prof.suggest||'a';return s==='a'||q.aud==='u'||q.aud===s}
+
+/* ---------- Ingredient illustrations (original drawings, 64x64) ---------- */
+const _c=(x,y,r,f,o)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"${o?` opacity="${o}"`:''}/>`;
+const _e=(x,y,rx,ry,f,rot=0,o)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" transform="rotate(${rot} ${x} ${y})"${o?` opacity="${o}"`:''}/>`;
+const _p=(d,f,o)=>`<path d="${d}" fill="${f}"${o?` opacity="${o}"`:''}/>`;
+const _s=(d,s,w=1.6)=>`<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const _lf=(x,y,l,r,f,vein='rgba(255,255,255,.45)')=>`<g transform="translate(${x} ${y}) rotate(${r})"><path d="M0 0C${l*.3} ${-l*.3} ${l*.72} ${-l*.3} ${l} 0C${l*.72} ${l*.3} ${l*.3} ${l*.3} 0 0Z" fill="${f}"/><path d="M1 0H${l*.9}" stroke="${vein}" stroke-width="1"/></g>`;
+const _hl=(x,y,rx,ry,rot=-30)=>_e(x,y,rx,ry,'#fff',rot,.5);
+const _ring=(x,y,d,rx,ry,f,n)=>{let s='';for(let i=0;i<n;i++)s+=`<ellipse cx="${x}" cy="${y-d}" rx="${rx}" ry="${ry}" fill="${f}" transform="rotate(${i*360/n} ${x} ${y})"/>`;return s};
+const _fl=(x,y,r,pet,mid,n=5)=>_ring(x,y,r*.55,r*.38,r*.62,pet,n)+_c(x,y,r*.22,mid);
+const _berries=(pts,f,h='#fff')=>pts.map(([x,y,r])=>_c(x,y,r,f)+_c(x-r*.35,y-r*.35,r*.28,h,.45)).join('');
+const _slice=(x,y,r,rim,flesh,seg)=>{let s=_c(x,y,r,rim)+_c(x,y,r*.84,flesh);for(let i=0;i<8;i++){const a=i*Math.PI/4;s+=_s(`M${x} ${y}L${(x+Math.cos(a)*r*.8).toFixed(1)} ${(y+Math.sin(a)*r*.8).toFixed(1)}`,seg,1.4)}return s+_c(x,y,r*.12,seg)};
+const NOTE_ART=[
+['bergamot',/bergamot/,()=>_lf(36,16,18,-35,'#4f8a3c')+_c(30,38,17,'#c7d455')+_p('M30 21a17 17 0 0 1 0 34a20 20 0 0 0 0-34z','#93a83a',.55)+_hl(23,31,5,8)+_c(30,21,2,'#6b7a2a')],
+['grapefruit',/grapefruit/,()=>_slice(32,34,20,'#f4c74d','#f19a83','#fbd8c9')],
+['lime',/\blime\b/,()=>_slice(32,34,19,'#5c9a2e','#b9d870','#e7f2c6')],
+['lemon',/lemon|citron|cedrat|citrus|yuzu/,()=>_lf(40,14,15,-20,'#4f8a3c')+_e(30,36,19,14,'#f3d23a',-20)+_e(12,43,3,2,'#e3bd18',-20)+_e(48,29,3,2,'#e3bd18',-20)+_hl(24,30,6,4)],
+['orange',/orange(?! blossom)|mandarin|tangerine|petitgrain/,()=>_lf(36,13,16,-30,'#4f8a3c')+_c(32,38,18,'#f2932a')+_p('M32 20a18 18 0 0 1 0 36a21 21 0 0 0 0-36z','#d9741a',.5)+_hl(25,32,5,7)+[[38,34],[30,46],[40,46]].map(([x,y])=>_c(x,y,.9,'#c9661a')).join('')],
+['rose',/rose(?!mary|wood)/,()=>_lf(14,50,16,-30,'#3f7a35')+_lf(50,50,16,210,'#3f7a35')+_c(32,32,18,'#b81f3c')+_p('M17 33c3-10 12-14 18-11-7 1-12 6-12 13z','#d93a5a')+_p('M47 31c-2-9-11-13-18-10 8 1 12 6 12 12z','#9e1832')+_c(32,30,9,'#d63556')+_s('M28 30c0-4 7-5 8-1 1 4-4 6-6 4','#8f1530',1.8)],
+['jasmine',/jasmin|tuberose|gardenia|lily|magnolia|freesia/,()=>_lf(10,46,18,-20,'#4a8a3a')+_lf(54,44,16,200,'#4a8a3a')+_fl(24,30,22,'#fffdf7','#f0c94a')+_fl(42,40,18,'#f7f3ea','#f0c94a')],
+['blossom',/orange blossom|neroli|osmanthus|blossom/,()=>_lf(12,48,16,-25,'#4a8a3a')+_fl(26,28,20,'#fffaf3','#f39a2b')+_fl(42,42,18,'#fff6ec','#f39a2b')],
+['ylang',/ylang/,()=>_ring(32,32,10,3.5,11,'#e9d24f',6)+_c(32,32,4,'#b59a1d')+_lf(14,52,14,-30,'#4a8a3a')],
+['lavender',/lavender|lavandin/,()=>[[22,-8],[32,0],[42,8]].map(([x,r])=>`<g transform="rotate(${r} ${x} 56)">${_s(`M${x} 58V24`,'#5f8a4a',2)}${[0,1,2,3,4,5].map(i=>_e(x-2.5,22+i*5,2.6,3.6,'#8a64c4',-20)+_e(x+2.5,24+i*5,2.6,3.6,'#7550b0',20)).join('')}</g>`).join('')],
+['iris',/iris|orris/,()=>_s('M32 60V38','#4f8a3c',2.4)+_lf(30,58,18,-70,'#4f8a3c')+_e(32,22,7,13,'#7a58b8')+_e(20,36,6,12,'#9474cc',-60)+_e(44,36,6,12,'#9474cc',60)+_e(32,30,3,6,'#f2c94a')],
+['violet',/violet/,()=>_p('M14 52c-6-10 4-18 10-10 6-8 16 0 10 10-4 6-10 6-20 0z','#4f8a3c')+_fl(24,26,16,'#7b4fb5','#f2d14a')+_fl(42,32,15,'#6a40a6','#f2d14a')],
+['geranium',/geranium|pelargonium/,()=>_p('M10 52c-4-8 2-16 10-14 0-8 12-10 14-2 8-2 12 8 6 12 6 4 0 12-8 10-6 6-16 2-22-6z','#4f8a3c')+_berries([[30,22,6],[40,20,6],[35,30,6],[25,30,6],[44,29,5]],'#e2557a')],
+['floral',/flower|floral|peony|carnation|orchid|mimosa|cyclamen|hyacinth|lotus|heliotrope|water lily/,()=>_lf(12,50,16,-25,'#4a8a3a')+_ring(32,30,11,6,10,'#f6b3c9',8)+_ring(32,30,6,4.5,7,'#ef8fb0',6)+_c(32,30,5,'#e0608c')],
+['vanilla',/vanill/,()=>_s('M10 54C22 40 36 26 54 14','#3d2416',5)+_s('M14 58C26 44 40 30 58 20','#4b2c1a',5)+_fl(46,42,16,'#f4ecc4','#e3c34a')],
+['tonka',/tonka|coumarin/,()=>[[22,26,-30],[40,30,20],[30,44,-10]].map(([x,y,r])=>_e(x,y,11,6,'#3a2316',r)+_s(`M${x-7} ${y-1}c3-2 5 1 8-1s5 1 6 0`,'#5d3a24',1.2)+_hl(x-3,y-3,4,1.5,r)).join('')],
+['oud',/oud|agarwood/,()=>_p('M8 40l10-22 22-6 16 12-2 20-24 10z','#2d1b12')+_p('M18 18l22-6 16 12-30 4z','#4a2e1e')+_s('M14 36c10-4 18 2 30-6M20 44c8-2 16 2 24-4M24 26c6 0 10 4 18 0','#7a4b2a',1.3)+_c(40,36,2,'#c98a3a',.8)+_c(28,32,1.5,'#c98a3a',.7)],
+['sandalwood',/sandal/,()=>[[14,30,-15],[24,38,10],[30,24,-25],[40,40,5]].map(([x,y,r])=>`<g transform="rotate(${r} ${x+10} ${y+4})"><rect x="${x}" y="${y}" width="22" height="8" rx="1.5" fill="#d8b183"/><path d="M${x+2} ${y+3}h18M${x+3} ${y+6}h14" stroke="#b88b5a" stroke-width="1"/></g>`).join('')],
+['cedar',/cedar/,()=>_c(32,36,19,'#8a5a36')+_c(32,36,15,'#e1b984')+_c(32,36,11,'none')+_s('M32 36m-10 0a10 10 0 1 0 20 0a10 10 0 1 0-20 0M32 36m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0','#b98a55',1.4)+_s('M20 14l6 6M24 10l4 8M30 8v10','#3f6b3a',2.4)],
+['vetiver',/vetiver/,()=>[0,1,2,3,4,5,6].map(i=>_s(`M${26+i*2} 28C${20+i*3} 40 ${16+i*5} 50 ${14+i*6} 60`,i%2?'#a98a5e':'#8d6f45',1.8)).join('')+[0,1,2,3].map(i=>_s(`M${28+i*3} 28C${24+i*5} 18 ${22+i*7} 10 ${20+i*8} 4`,'#7a9a4a',2)).join('')+`<rect x="24" y="25" width="16" height="6" rx="2" fill="#c9a56a"/>`],
+['patchouli',/patchouli/,()=>_lf(30,52,26,-70,'#2f5a2a','rgba(255,255,255,.3)')+_lf(28,50,22,-120,'#3d6e33','rgba(255,255,255,.3)')+_lf(34,50,22,-30,'#46783a','rgba(255,255,255,.3)')],
+['moss',/moss/,()=>_p('M6 52c2-10 10-14 16-10 2-8 14-10 18-2 6-4 16 0 18 12z','#6a7d3c')+_berries([[16,44,5],[26,40,6],[38,40,6],[48,46,5],[32,48,5]],'#8a9c4c','#d6e2a8')],
+['musk',/musk|ambrette|civet/,()=>_p('M16 46a10 10 0 0 1 2-20 14 14 0 0 1 26-2 10 10 0 0 1 4 22z','#f1ebe4')+_p('M18 46h30','#000',0)+_e(30,34,10,5,'#fff',0,.7)+_s('M16 46h32','#d9cfc4',1.5)],
+['ambergris',/ambergris|ambrox|amberwood/,()=>_p('M10 42c0-12 10-20 22-20s22 8 22 20c0 6-8 10-22 10s-22-4-22-10z','#bfb3a0')+_e(26,34,7,3,'#e4dccf',-10)+[[20,44],[36,46],[44,38],[30,40]].map(([x,y])=>_c(x,y,1.4,'#8e8270')).join('')],
+['amber',/amber|labdanum|benzoin|opoponax|tolu|balsam|styrax/,()=>_p('M12 44l8-20 16-6 14 12-2 16-18 6z','#e09a24')+_p('M20 24l16-6 14 12-18 2z','#f3c15a')+_hl(26,30,6,3)+_c(40,42,2.5,'#b56d12',.6)],
+['incense',/incense|olibanum|frankincense|myrrh|mastic|elemi|resin/,()=>_s('M30 34c-6-6 6-10 0-16s4-10 2-14','#a9a3a0',2)+_s('M38 34c-6-6 6-10 0-16','#c4bfbc',1.6)+_berries([[22,46,6],[34,48,7],[46,46,5],[28,40,4]],'#e6b450')],
+['leather',/leather|suede|castoreum/,()=>_p('M14 12c4 4 10 4 18 2 8 2 14 2 18-2 0 8 6 10 6 16-4 4-4 10 0 14-2 6-8 10-10 14-4-2-10-2-14 0-4-2-10-2-14 0-2-4-8-8-10-14 4-4 4-10 0-14 0-6 6-8 6-16z','#9a5e36')+_s('M18 22c8 2 20 2 28 0M18 42c8-2 20-2 28 0','#e2b98e',1.2)+_hl(24,26,8,3,-10)],
+['saffron',/saffron/,()=>_e(32,40,9,16,'#9b6bc4',-30)+_e(36,40,8,15,'#8656b2',20)+[0,1,2].map(i=>_s(`M${28+i*4} 34C${24+i*6} 24 ${22+i*8} 16 ${18+i*10} 8`,'#d0281c',2.4)).join('')],
+['cardamom',/cardamom/,()=>[[22,30,-30],[38,26,20],[32,44,-5]].map(([x,y,r])=>_e(x,y,7,11,'#8fb04a',r)+_s(`M${x} ${y-9}V${y+9}`,'#6d8c32',1).replace(/<path/,`<path transform="rotate(${r} ${x} ${y})"`)+_hl(x-2,y-3,2,4,r)).join('')],
+['pinkpepper',/pink pepper/,()=>_s('M20 10C26 20 32 28 36 40','#7a5a3a',1.4)+_berries([[30,26,4.5],[38,32,4.5],[28,36,4.5],[36,42,4.5],[44,38,4],[22,30,4],[32,48,4]],'#e06a80')],
+['pepper',/pepper/,()=>_berries([[22,26,6],[34,22,6],[44,30,6],[26,38,6],[38,40,6],[30,50,5],[46,46,5],[16,42,5]],'#2b2522','#9b928c')],
+['cinnamon',/cinnamon/,()=>[[0,18],[0,34]].map(([a,y])=>`<g transform="rotate(-20 32 ${y})"><rect x="8" y="${y-5}" width="48" height="10" rx="5" fill="#a4582e"/><path d="M12 ${y-2}h40" stroke="#c87a46" stroke-width="2"/>${_c(10,y,5,'#7e3f1e')}${_s(`M10 ${y}m-3 0a3 3 0 1 0 6 0`,'#c87a46',1.2)}</g>`).join('')],
+['nutmeg',/nutmeg|mace/,()=>_e(32,36,15,12,'#8a5a32')+_s('M20 30c6 4 10-4 16 2s8-2 10 2M20 40c6 2 12-4 18 0','#c9462a',2)+_hl(26,30,5,2.5)],
+['clove',/clove/,()=>[[22,18],[34,20],[42,30]].map(([x,y],i)=>`<g transform="rotate(${-20+i*20} ${x} ${y})">${_c(x,y,4.5,'#5a3020')}<rect x="${x-1.5}" y="${y+3}" width="3" height="22" rx="1.5" fill="#6e3d26"/></g>`).join('')],
+['ginger',/ginger/,()=>_p('M10 38c2-8 10-8 14-4 2-8 12-10 14-2 6-6 16-2 14 6-2 8-10 6-14 8-4 6-12 6-16 2-6 2-12-2-12-10z','#e2c18a')+_s('M18 36c4 0 6 2 8 0M34 32c2 2 6 2 8 0','#b89257',1.4)],
+['juniper',/juniper/,()=>[0,1,2,3,4].map(i=>_s(`M${14+i*6} 14l8 10`,'#3f6b3a',2)).join('')+_berries([[24,36,6],[36,34,6],[30,46,6],[42,44,5]],'#3a4f8a','#b9c6e8')],
+['coriander',/coriander|caraway|cumin|carrot/,()=>_berries([[20,30,5],[32,26,5],[42,32,5],[26,42,5],[38,44,5],[30,34,4]],'#c9a86a','#f1e2bd')],
+['licorice',/licorice|anise/,()=>`<g transform="rotate(-35 32 32)"><rect x="10" y="27" width="44" height="10" rx="5" fill="#2a1d1a"/>${[0,1,2,3,4,5].map(i=>_s(`M${14+i*7} 27l4 10`,'#4a3a36',1.4)).join('')}</g>`],
+['spice',/spice/,()=>_berries([[18,40,4],[26,46,4],[22,34,3.5]],'#2b2522','#9b928c')+`<g transform="rotate(-20 40 26)"><rect x="24" y="22" width="30" height="8" rx="4" fill="#a4582e"/></g>`+_ring(42,44,5,2.6,6,'#7a3f22',8)+_c(42,44,2,'#5a2e18')],
+['apple',/apple/,()=>_s('M32 20c0-6 2-10 6-12','#6b4a2a',2)+_lf(36,12,12,-20,'#4f8a3c')+_p('M32 22c-4-4-18-4-20 8-2 12 6 24 14 24 3 0 4-1 6-1s3 1 6 1c8 0 16-12 14-24-2-12-16-12-20-8z','#d23b2f')+_hl(22,32,4,7,-15)],
+['pear',/pear/,()=>_s('M34 14c0-4 2-6 4-8','#6b4a2a',2)+_p('M34 14c-4 0-6 6-6 10-8 4-12 12-10 20 2 8 10 12 18 10 8-2 12-10 8-18-2-6-4-8-4-14 0-4-2-8-6-8z','#c3cf4a')+_hl(26,40,4,7,-10)],
+['pineapple',/pineapple/,()=>[[-30],[-12],[0],[12],[30]].map(([r])=>`<path d="M32 26C30 18 30 10 32 4C34 10 34 18 32 26Z" fill="#4f8a3c" transform="rotate(${r} 32 26)"/>`).join('')+_e(32,42,13,17,'#e6b33a')+_s('M22 32l20 20M22 44l14 14M26 28l18 18M42 32L22 52M42 44L30 56M38 28L20 46','#b58420',1.2)],
+['currant',/currant|cassis|blackberry|berry|berries/,()=>_s('M16 10C26 18 30 26 32 34','#5a4a2a',1.4)+_lf(16,10,14,30,'#4f8a3c')+_berries([[28,30,6],[38,34,6],[30,42,6],[40,46,6],[22,40,5],[34,52,5]],'#3a1f45','#a98ab8')],
+['cherry',/cherry/,()=>_s('M24 40C26 26 30 16 40 8M42 42C40 28 40 18 40 8','#5a4a2a',1.6)+_lf(40,8,12,20,'#4f8a3c')+_berries([[22,44,9],[42,46,9]],'#b0122a')],
+['plum',/plum|fruit|dates|mango|papaya|passion/,()=>_s('M32 18c0-4 2-8 4-10','#5a4a2a',2)+_c(32,38,17,'#6b2d5c')+_p('M32 21a17 17 0 0 1 0 34a21 21 0 0 0 0-34z','#4a1c40',.6)+_hl(25,32,4,7)],
+['peach',/peach|apricot/,()=>_lf(36,14,14,-30,'#4f8a3c')+_c(32,38,17,'#f5a66e')+_p('M32 21a17 17 0 0 1 0 34a21 21 0 0 0 0-34z','#e2674e',.55)+_s('M32 22c-3 10-3 22 0 32','#d45a3c',1.4)],
+['melon',/melon/,()=>_p('M8 30h48a24 24 0 0 1-48 0z','#6fa84a')+_p('M12 30h40a20 20 0 0 1-40 0z','#f5ad6e')+[20,28,36,44].map(x=>_c(x,36,1.3,'#c9844a')).join('')],
+['fig',/\bfig\b|fig tree|fig leaf/,()=>_p('M32 10c4 4 4 8 4 10 10 4 14 14 10 24-4 8-24 8-28 0-4-10 0-20 10-24 0-2 0-6 4-10z','#6a3a66')+_e(32,40,8,6,'#e46f6f',0,.8)+_hl(24,32,3,6)],
+['coconut',/coconut/,()=>_c(32,36,18,'#7a4e2c')+_c(32,36,13,'#fbf6ec')+_c(32,36,9,'#f1e9da')],
+['sea',/sea|marine|aquatic|water|calone|ozon/,()=>_c(32,32,22,'#bfe3f1')+_s('M8 28c4-4 8-4 12 0s8 4 12 0 8-4 12 0 8 4 12 0','#2f86b0',3)+_s('M8 38c4-4 8-4 12 0s8 4 12 0 8-4 12 0 8 4 12 0','#4aa3cc',3)+_s('M12 48c4-4 8-4 12 0s8 4 12 0 8-4 12 0','#7cc0dd',3)],
+['salt',/salt|mineral|flint/,()=>_c(32,32,22,'#dcebf2')+[[22,30],[34,24],[40,38],[28,42],[18,42]].map(([x,y])=>`<rect x="${x-5}" y="${y-5}" width="10" height="10" rx="1.5" fill="#fff" stroke="#b9cfd9" transform="rotate(20 ${x} ${y})"/>`).join('')],
+['seaweed',/seaweed|algae/,()=>_s('M24 60c-6-10 6-16 0-26s4-16 0-26','#5a7a2a',5)+_s('M38 60c6-10-6-16 0-26s-4-16 2-24','#7a8a2a',4)],
+['mint',/mint/,()=>_s('M32 60V20','#4f8a3c',2)+_lf(32,24,18,-150,'#5fb04a')+_lf(32,24,18,-30,'#4f9a3c')+_lf(32,40,18,-160,'#4f9a3c')+_lf(32,40,18,-20,'#5fb04a')],
+['sage',/sage/,()=>_s('M32 60V16','#7a8f6a',2)+_lf(32,22,16,-140,'#a3b49a')+_lf(32,30,18,-35,'#93a58a')+_lf(32,40,18,-150,'#93a58a')+_lf(32,48,16,-30,'#a3b49a')],
+['herb',/rosemary|thyme|basil|artemisia|tarragon|estragon|herb|foug/,()=>_s('M32 60V8','#5a7a3a',2)+[0,1,2,3,4,5,6,7].map(i=>_e(i%2?37:27,12+i*6,2,6,'#4f7a3a',i%2?50:-50)).join('')],
+['pine',/pine|fir\b|fir resin|cypress|needle/,()=>_s('M32 60V6','#6b4a2a',2)+[0,1,2,3,4,5].map(i=>_s(`M32 ${12+i*8}l-${10+i*2} 6M32 ${12+i*8}l${10+i*2} 6`,'#3f6b3a',2.4)).join('')],
+['birch',/birch/,()=>`<rect x="20" y="6" width="22" height="54" rx="3" fill="#f3efe6"/>`+[[24,14,8],[30,26,10],[22,38,7],[32,48,8]].map(([x,y,w])=>`<rect x="${x}" y="${y}" width="${w}" height="2.5" rx="1" fill="#2a2a2a"/>`).join('')],
+['tobacco',/tobacco/,()=>_p('M32 60C12 50 10 22 32 4c22 18 20 46 0 56z','#8a5826')+_s('M32 58V10M32 20l-8-5M32 28l9-6M32 36l-10-6M32 44l10-6','#5e3a16',1.4)+_p('M32 60C12 50 10 22 32 4','#a46b30',.4)],
+['coffee',/coffee/,()=>[[22,28,-30],[40,26,20],[30,44,10]].map(([x,y,r])=>_e(x,y,9,12,'#4a2c1c',r)+`<path d="M${x} ${y-10}c-3 6 3 14 0 20" stroke="#2a170d" stroke-width="1.6" fill="none" transform="rotate(${r} ${x} ${y})"/>`+_hl(x-3,y-4,2,4,r)).join('')],
+['cacao',/cacao|cocoa|chocolate/,()=>`<rect x="12" y="14" width="40" height="36" rx="3" fill="#4a2a1a"/>`+[[14,16],[27,16],[40,16],[14,32],[27,32],[40,32]].map(([x,y])=>`<rect x="${x}" y="${y}" width="10" height="13" rx="1.5" fill="#5e3622"/>`).join('')],
+['honey',/honey/,()=>[[24,26],[36,26],[30,36],[18,36],[42,36],[24,46],[36,46]].map(([x,y])=>`<path d="M${x-6} ${y}l3-5h6l3 5-3 5h-6z" fill="#f0b030" stroke="#c98a14" stroke-width="1"/>`).join('')],
+['almond',/almond/,()=>[[22,30,-30],[40,32,25]].map(([x,y,r])=>_p(`M${x} ${y-12}c7 4 9 14 0 24c-9-10-7-20 0-24z`,'#c89a6a').replace('/>',` transform="rotate(${r} ${x} ${y})"/>`)+_hl(x-2,y-2,2,5,r)).join('')],
+['caramel',/praline|caramel|toffee|sugar|speculoos/,()=>`<rect x="12" y="24" width="18" height="18" rx="3" fill="#c98a3c"/><rect x="32" y="28" width="18" height="18" rx="3" fill="#b97a2c"/>`+_s('M10 20c8 6 14-6 22 0s14-4 22 2','#8a5320',3)],
+['cream',/cream|kulfi|milk|whipped/,()=>_p('M14 46h36l-4 10H18z','#e8d9c4')+_p('M16 46c-2-8 6-10 8-8 0-8 12-10 14-2 4-4 12 0 10 10z','#fff8ec')+_s('M22 40c4-2 8 2 12 0','#e5d6bf',1.4)],
+['spirit',/rum\b|cognac|liqueur|whisk/,()=>_p('M18 22h28l-3 30a4 4 0 0 1-4 4H25a4 4 0 0 1-4-4z','#eef4f6',.6)+_p('M20 34h24l-2 18a4 4 0 0 1-4 4H26a4 4 0 0 1-4-4z','#c97a22')+_s('M18 22h28l-3 30a4 4 0 0 1-4 4H25a4 4 0 0 1-4-4z','#9fb3b9',1.4)],
+['aldehyde',/aldehyde/,()=>[[32,30,14],[16,18,6],[48,46,7]].map(([x,y,r])=>_p(`M${x} ${y-r}l${r*.22} ${r*.78} ${r*.78} ${r*.22}-${r*.78} ${r*.22}-${r*.22} ${r*.78}-${r*.22}-${r*.78}-${r*.78}-${r*.22} ${r*.78}-${r*.22}z`,'#8fc9de')).join('')],
+['green',/green|leaf|leaves|mate|tea\b|galbanum|grass|cucumber|rhubarb/,()=>_lf(10,48,30,-40,'#4f9a3c')+_lf(20,54,28,-70,'#6ab04a')+_lf(30,54,26,-100,'#3f7a35')],
+['wood',/wood|oak|guaiac|ebony|papyrus|cypriol|mahogany|olive|cashmeran/,()=>_c(32,36,19,'#7a4c2c')+_c(32,36,15,'#c99a64')+_s('M32 36m-10 0a10 10 0 1 0 20 0a10 10 0 1 0-20 0M32 36m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0','#a67945',1.4)],
+['smoke',/smok/,()=>_s('M24 58c-8-8 8-14 0-24s6-14 2-26','#8b8583',3)+_s('M38 58c-8-8 8-14 0-24s6-14 2-26','#b0aaa8',2.4)]
+];
+const DROP=()=>_p('M32 10c8 12 16 20 16 30a16 16 0 0 1-32 0c0-10 8-18 16-30z','#c9a39a')+_hl(26,38,3,7,-10);
+const artFor=n=>'';
+let notePh={},botPh={},dbNS=null,assetsNS=null,canEdit=false,editPics=false;try{editPics=localStorage.getItem('sillage.editpics')==='1'}catch(e){}
+const slugN=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'note';
+const noteKey=n=>{const s=n.toLowerCase();const m=NOTE_ART.find(x=>x[1].test(s));return m?m[0]:slugN(n)};
+const assetUrl=o=>o&&typeof o.id==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(o.id)?'/_blob/'+o.id:null;
+const PH_OK={jasmine:/jasmin/,pepper:/pepper(?!mint)|peppercorn/,lemon:/lemon|citrus|citron|cedrat/,rose:/rose(?!mary|wood)/,oud:/oud|agarwood/,tonka:/tonka/,cinnamon:/cinnamon/,saffron:/saffron/,lavender:/lavender/,bergamot:/bergamot/};
+const NOTE_PHOTOS=new Map(),NOTE_LOADING=new Set();
+const IMAGE_CACHE=new Map();
+const OURSCENT_CACHE=new Map(),OURSCENT_LOADING=new Set();
+async function ourscent(action,params={}){
+ const u=new URL('/.netlify/functions/ourscent',location.origin);u.searchParams.set('action',action);Object.entries(params).forEach(([k,v])=>u.searchParams.set(k,String(v)));
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),11000);
+ try{const r=await fetch(u,{headers:{Accept:'application/json'},signal:ctl.signal});const j=await r.json();if(!r.ok)throw new Error(j.message||j.error||'Image provider request failed');return j}
+ finally{clearTimeout(timer)}
+}
+const arrFrom=j=>Array.isArray(j)?j:(j?.results||j?.items||j?.perfumes||j?.data||j?.notes||[]);
+const imgUrl=o=>{if(typeof o==='string'&&/^https:\/\//i.test(o))return o;if(!o||typeof o!=='object')return null;for(const k of ['w800','w400','url','original','src','image_url','thumbnail_url']){const v=o[k];if(typeof v==='string'&&/^https:\/\//i.test(v))return v;if(v&&typeof v==='object'){const z=imgUrl(v);if(z)return z}}return null};
+function matchPerfume(list,p){const n=norm(p.name),b=norm(p.brand||'');return list.map(x=>{const xn=norm(x.name||x.perfume_name||''),xb=norm(x.brand?.name||x.brand||x.house?.name||'');return {...x,_score:(xn===n?10:xn.includes(n)||n.includes(xn)?5:0)+(b&&xb===b?8:b&&xb.includes(b)?3:0)}}).sort((a,b)=>b._score-a._score)[0]}
+async function loadOurScentBottle(p){
+ if(!p||OURSCENT_CACHE.has(p.id)||OURSCENT_LOADING.has(p.id))return OURSCENT_CACHE.get(p?.id)||null;
+ OURSCENT_LOADING.add(p.id);
+ try{const q=(p.brand||'')+' '+p.name;const sr=await ourscent('search',{q});const match=matchPerfume(arrFrom(sr),p);const remoteId=match?.id||match?.perfume_id;if(!match||match._score<10||!remoteId)return null;
+ const im=await ourscent('images',{id:remoteId});const u=imgUrl(im.images?.bottle||im.bottle||im.images||im);if(!u)return null;
+ const result={image:u,cutout:imgUrl(im.images?.cutout||im.cutout),id:remoteId,source:'OurScent'};OURSCENT_CACHE.set(p.id,result);return result;
+ }catch(e){return null}finally{OURSCENT_LOADING.delete(p.id)}
+}
+async function loadOurScentNotes(){if(OURSCENT_CACHE.has('__notes'))return OURSCENT_CACHE.get('__notes');try{const j=await ourscent('notes');const map=new Map();for(const n of arrFrom(j)){const names=[n.name,n.name_en,n.label].filter(Boolean);const u=imgUrl(n.image||n.images||n.photo);for(const name of names)if(u)map.set(norm(name),{image:u,credit:n.image?.attribution||n.image?.credit||n.attribution||'OurScent licensed note photograph',source:'OurScent'});}OURSCENT_CACHE.set('__notes',map);return map}catch(e){return new Map()}}
+
+async function openversePhoto(query,kind='note'){
+ const cacheKey=kind+'|'+norm(query);if(IMAGE_CACHE.has(cacheKey))return IMAGE_CACHE.get(cacheKey);
+ const params=new URLSearchParams({q:query,category:'photograph',size:'large',page_size:'30',license:'cc0,by,by-sa,by-nc,by-nc-sa,pdm',filter_dead:'true'});
+ const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),12000);let r;try{r=await fetch('https://api.openverse.org/v1/images/?'+params.toString(),{headers:{Accept:'application/json'},signal:ctl.signal})}finally{clearTimeout(timer)}if(!r.ok)throw new Error('Openverse '+r.status);
+ const j=await r.json();const words=norm(query).split(' ').filter(x=>x.length>2);
+ const scored=(j.results||[]).map(x=>{const title=norm(x.title||''),tags=(x.tags||[]).map(t=>norm(t.name)).join(' '),text=title+' '+tags;let score=0;for(const w of words){if(title.includes(w))score+=4;else if(text.includes(w))score+=2}if(x.category==='photograph')score+=5;if(x.width>=1200&&x.height>=900)score+=4;else if(x.width>=800&&x.height>=600)score+=2;if(x.license==='cc0'||x.license==='pdm')score+=2;if(x.license==='by'||x.license==='by-sa')score+=1;if(/illustration|drawing|diagram|vector|clipart|icon|render|3d model|mockup|screenshot/i.test(x.title||''))score-=30;return{x,score}}).filter(z=>z.x.url&&z.score>=words.length*2+5).sort((a,b)=>b.score-a.score);
+ const best=scored[0]?.x||null;const result=best?{image:best.url,title:best.title||query,credit:best.attribution||`${best.creator||'Unknown creator'} · ${String(best.license||'').toUpperCase()} ${best.license_version||''}`.trim(),license:best.license,source:best.foreign_landing_url||best.detail_url,creator:best.creator,quality:{width:best.width,height:best.height}}:null;IMAGE_CACHE.set(cacheKey,result);return result;
+}
+async function loadNotePhoto(n){const key=norm(n);if(NOTE_PHOTOS.has(key)||NOTE_LOADING.has(key))return;NOTE_LOADING.add(key);try{const dict=await loadOurScentNotes();let photo=dict.get(key);if(!photo){const alt=[...dict.entries()].find(([k])=>k.includes(key)||key.includes(k));if(alt)photo=alt[1]}if(photo){NOTE_PHOTOS.set(key,photo);document.querySelectorAll('.nt').forEach(el=>{if(norm(el.textContent)===key){const slot=el.querySelector('.note-photo');if(slot)slot.innerHTML=`<img src="${esc(photo.image)}" alt="${esc(n)} ingredient photograph" title="${esc(photo.credit||n)}" loading="lazy" onerror="this.remove();this.parentElement.textContent='Photo unavailable'">`}})}else{const photo2=await openversePhoto(n+' raw botanical ingredient photograph','note');if(photo2){NOTE_PHOTOS.set(key,photo2);document.querySelectorAll('.nt').forEach(el=>{if(norm(el.textContent)===key){const slot=el.querySelector('.note-photo');if(slot)slot.innerHTML=`<img src="${esc(photo2.image)}" alt="${esc(n)} ingredient photograph" title="${esc(photo2.credit||n)}" loading="lazy" onerror="this.remove();this.parentElement.textContent='Photo unavailable'">`}})}}}catch(e){}finally{NOTE_LOADING.delete(key);document.querySelectorAll('.photo-wait').forEach(el=>{if(/Finding photo/.test(el.textContent))el.textContent='Photo unavailable'})}}
+const noteTile=n=>{const key=norm(n),photo=NOTE_PHOTOS.get(key),k=noteKey(n);if(!photo)loadNotePhoto(n);return `<div class="nt"><i class="note-photo">${photo?`<img src="${esc(photo.image)}" alt="${esc(n)} real ingredient photograph" title="${esc(photo.credit||photo.title||n)}" loading="lazy">`:`<span class="photo-wait">${NOTE_LOADING.has(key)?'Finding photo':'Photo unavailable'}</span>`}</i>${esc(n)}</div>`};
+
+/* ---------- Studio bottle renders (original, generic shapes) ---------- */
+let _bid=0;
+const shade=(hex,f)=>{const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const t=f<0?0:255,a=Math.abs(f);r=Math.round((t-r)*a+r);g=Math.round((t-g)*a+g);b=Math.round((t-b)*a+b);return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1)};
+function bottle(p){
+ const real=p&&REAL_BOTTLE_PHOTOS&&REAL_BOTTLE_PHOTOS[p.id];const cached=p&&OBF_PHOTOS&&OBF_PHOTOS.get(p.id);
+ if(real)return `<img class="cat real-photo" src="${esc(real.src)}" alt="${esc(real.alt||p.name+' bottle photograph')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'photo-wait bottle-wait',textContent:'Professional bottle photo not yet verified'}))">`;
+ if(cached)return `<img class="cat real-photo" src="${esc(cached.image)}" alt="${esc(p.name+' bottle photograph')}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'photo-wait bottle-wait',textContent:'Professional bottle photo not yet verified'}))">`;
+ if(p)loadOBFPhoto(p);return `<span class="photo-wait bottle-wait">${p&&OBF_LOADING&&OBF_LOADING.has(p.id)?'Finding studio photograph':'Photograph unavailable'}</span>`;
+}
+
+/* ---------- Helpers ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hash=s=>[...String(s)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
+const curSeason=()=>{const m=new Date().getMonth();return m>=2&&m<=4?0:m>=5&&m<=7?1:m>=8&&m<=10?2:3};
+const accChips=(p,n=3)=>profile(p).dom.slice(0,n).map(([k])=>`<span class="chip"><i class="dot" style="background:${ACC[k][1]}"></i>${ACC[k][0]}</span>`).join('');
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2800)}
+const safeImg=u=>typeof u==='string'&&(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u)||/^ph\/[a-z0-9-]+\.jpg$/.test(u))?u:null;
+
+/* ---------- Storage: private per-person shelf in the artifact db, device fallback ---------- */
+const LK='sillage.shelf.v1',PK='sillage.profile.v1';
+let items=[],mode='local',col=null,isOwner=false,loaded=false;
+const readLocal=()=>{try{return JSON.parse(localStorage.getItem(LK)||'[]')}catch(e){return[]}};
+const writeLocal=()=>{try{localStorage.setItem(LK,JSON.stringify(items))}catch(e){}};
+const resolve=it=>it.custom?{...it.custom,id:it.pid||('c-'+it.id),aud:'u',src:it.custom.src||'u'}:BYID[it.pid];
+const photoOf=(it,p)=>safeImg(it&&it.photo)||(p&&OWNED.some(o=>o[0]===p.id)&&!(it&&it.custom&&!it.pid)?'photos/my-bottles/'+p.id+'.jpg':null);
+const shelf=()=>items.map(it=>({it,p:resolve(it)})).filter(x=>x.p);
+const owns=pid=>items.find(i=>i.pid===pid);
+const REAL_BOTTLE_PHOTOS={
+ 'guerlain-shalimar-edp':{src:'https://www.guerlain.com/dw/image/v2/BDCZ_PRD/on/demandware.static/-/Sites-GSA_master_catalog/default/dw96381ee6/01-ProductsViewer/P011355/P011355_G011353_E01_hi-res.png?sh=900&sw=900',alt:'Guerlain Shalimar Eau de Parfum bottle photograph',credit:'Guerlain official product image'},
+ 'jpg-ultra-male':{src:'photos/bottles-licensed/jpg-ultra-male.jpg',alt:'Jean Paul Gaultier Ultra Male bottle photograph'},
+ 'dior-eau-sauvage':{src:'https://commons.wikimedia.org/wiki/Special:FilePath/Eau_Sauvage_Christian_Dior.jpg?width=1000',alt:'Dior Eau Sauvage bottle photograph'},
+ 'ysl-y-edp':{src:'https://commons.wikimedia.org/wiki/Special:FilePath/Yves_Saint_Laurent_Y_-_1.jpg?width=1000',alt:'Yves Saint Laurent Y fragrance photograph'}
+};
+const OBF_PHOTOS=new Map(),OBF_LOADING=new Set();
+const pic=(p,it,cls)=>{const isCatalogue=cls==='e';const u=!isCatalogue&&photoOf(it,p);if(u)return `<img class="own" src="${esc(u)}" alt="${esc(p.name)} bottle" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'photo-wait bottle-wait',textContent:'Professional bottle photo not yet verified'}))">`;const real=p&&REAL_BOTTLE_PHOTOS[p.id];if(real)return `<img class="cat real-photo" src="${esc(real.src)}" alt="${esc(real.alt)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'photo-wait bottle-wait',textContent:'Professional bottle photo not yet verified'}))">`;return `<span class="photo-wait bottle-wait">Professional bottle photo not yet verified</span>`};
+async function loadOBFPhoto(p){if(!p||!p.name||OBF_PHOTOS.has(p.id)||OBF_LOADING.has(p.id)||photoOf(null,p)||REAL_BOTTLE_PHOTOS[p.id]||assetUrl(botPh[p.id]))return;OBF_LOADING.add(p.id);try{const photo=await loadOurScentBottle(p);if(photo){OBF_PHOTOS.set(p.id,{...photo,image:photo.image,credit:'OurScent bottle image'});render()}}catch(e){}finally{OBF_LOADING.delete(p.id);document.querySelectorAll('.photo-wait').forEach(el=>{if(/Finding studio photograph/.test(el.textContent))el.textContent='Professional bottle photo unavailable'})}}
+const look='auto';
+async function saveItem(it){
+ if(mode==='cloud'){try{await col.doc(it.id).set(it);return true}catch(e){if(e&&e.code==='invalid_argument'){goLocal('You can view this page but not save to it, so your shelf is kept on this device.')}else if(e&&e.code==='quota_exceeded'){toast('Storage is full: remove a photo or two.');return false}else{toast('Could not save. Check your connection.');return false}}}
+ const i=items.findIndex(x=>x.id===it.id);if(i>=0)items[i]=it;else items.push(it);writeLocal();render();return true;
+}
+async function removeItem(id){
+ if(mode==='cloud'){try{await col.doc(id).delete();return}catch(e){toast('Could not remove. Check your connection.');return}}
+ items=items.filter(x=>x.id!==id);writeLocal();render();
+}
+function goLocal(msg){mode='local';items=readLocal();$('status').textContent=msg;render()}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+async function addPid(pid,photo){if(owns(pid)){toast('Already on your shelf');return}
+ const it={id:newId(),pid,size:null,addedAt:Date.now()};if(photo)it.photo=photo;
+ const ok=await saveItem(it);if(ok!==false)toast('Added '+BYID[pid].name)}
+async function importOwned(){
+ const btn=$('importBtn');if(btn)btn.disabled=true;let t=Date.now();
+ for(const [pid,size] of OWNED){if(!owns(pid))await saveItem({id:newId(),pid,size,photo:'ph/'+pid+'.jpg',addedAt:t++})}
+ toast('Your 17 bottles are on the shelf');
+}
+/* profile */
+async function saveProfile(p){prof=p;
+ if(mode==='cloud'){try{await col.doc('profile').set(p)}catch(e){try{localStorage.setItem(PK,JSON.stringify(p))}catch(_){}}}
+ else{try{localStorage.setItem(PK,JSON.stringify(p))}catch(e){}}
+ acctLabel();render();
+}
+function renderLoc(){const t=$('locTxt');if(!t)return;t.textContent=wx?`${wx.city||'Your area'} · ${Math.round(wx.feels??wx.temp)}°C`:prof&&prof.city?prof.city:'Set location'}
+$('locChip').addEventListener('click',()=>{location.hash='#seasons';if(!wx||Date.now()-wx.at>36e5)getWeather(true)});
+$('addBtn').addEventListener('click',()=>{location.hash='#explore';setTimeout(()=>$('q').focus(),60)});
+$('libBtn').addEventListener('click',()=>{$('prof').close();$('libDlg').showModal();renderLib()});
+function acctLabel(){$('libBtn').hidden=!(canEdit&&assetsNS);$('acct').textContent=prof?`${prof.gender==='female'?'Female':prof.gender==='male'?'Male':'Profile'} · ${prof.age}`:'Set up profile'}
+function openProfile(){
+ const p=prof||{};$('pfF').checked=p.gender==='female';$('pfM').checked=p.gender==='male';$('pfN').checked=p.gender==='none';
+ $('pfAge').value=p.age||'';$('pfCity').value=p.city||'';const s=p.suggest||(p.gender==='female'?'f':p.gender==='male'?'m':'a');$('pfSw').checked=s==='f';$('pfSm').checked=s==='m';$('pfSa').checked=s==='a';
+ if(!$('prof').open)$('prof').showModal();
+}
+['pfF','pfM','pfN'].forEach(i=>$(i).addEventListener('change',()=>{const g=$(i).value;$(g==='female'?'pfSw':g==='male'?'pfSm':'pfSa').checked=true}));
+$('pfForm').addEventListener('submit',async e=>{e.preventDefault();
+ const g=document.querySelector('input[name=pfG]:checked');const age=parseInt($('pfAge').value);
+ if(!g){toast('Choose female, male or prefer not to say');return}
+ if(!(age>=13&&age<=110)){toast('Enter an age between 13 and 110');return}
+ const s=document.querySelector('input[name=pfS]:checked');
+ const city=$('pfCity').value.trim().slice(0,60);const cityChanged=city!==(prof&&prof.city||'');
+ await saveProfile({gender:g.value,age,suggest:s?s.value:'a',city,updatedAt:Date.now()});if(cityChanged){wx=null;try{localStorage.removeItem(WK)}catch(e){}render();if(city)getWeather(false)}$('prof').close();toast('Profile saved')});
+$('pfClose').addEventListener('click',()=>$('prof').close());
+$('acct').addEventListener('click',openProfile);
+
+/* ---------- Images: shrink a chosen photo ---------- */
+async function loadBitmap(file){try{return await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){return await new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=u})}}
+async function shrink(file,max){const b=await loadBitmap(file);const r=Math.min(1,max/Math.max(b.width,b.height));const c=document.createElement('canvas');c.width=Math.round(b.width*r);c.height=Math.round(b.height*r);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return await new Promise(res=>c.toBlob(res,'image/jpeg',.85))}
+async function thumb(file){const b=await loadBitmap(file);const W=300,H=400;const c=document.createElement('canvas');c.width=W;c.height=H;const s=Math.max(W/b.width,H/b.height);const w=b.width*s,h=b.height*s;c.getContext('2d').drawImage(b,(W-w)/2,(H-h)/2,w,h);return c.toDataURL('image/jpeg',.72)}
+
+/* ---------- AI: read a bottle photo, search beyond the database ---------- */
+let sampleNS=null;
+async function getSample(){if(sampleNS)return sampleNS;const C=window.claude;if(!C||!C.use)return null;sampleNS=await C.use('sample');return sampleNS}
+const cleanList=a=>Array.isArray(a)?a.filter(x=>typeof x==='string').map(x=>x.trim().slice(0,40)).filter(Boolean).slice(0,15):[];
+const CONCS=['EDT','EDP','Parfum','Extrait','EDC','Attar','Other'];
+function cleanP(o){if(!o||typeof o!=='object'||typeof o.name!=='string'||!o.name.trim())return null;
+ return {name:o.name.trim().slice(0,80),brand:String(o.brand||'').trim().slice(0,60),conc:CONCS.includes(o.concentration)?o.concentration:'EDP',year:Number.isInteger(o.year)&&o.year>1800&&o.year<2100?o.year:null,top:cleanList(o.top),heart:cleanList(o.heart),base:cleanList(o.base),src:o.src==='s'?'s':'ai',source:typeof o.source_url==='string'&&/^https:\/\//.test(o.source_url)?o.source_url.slice(0,300):null}}
+function matchDB(name,brand){const t=norm((name||'')+' '+(brand||''));let best=null,bs=0;
+ DB.forEach(p=>{const w=norm(p.name).split(/[\s:'’\-]+/).filter(x=>x.length>1);const hit=w.filter(x=>t.includes(x)).length/w.length;const b=norm(p.brand).split(' ')[0];const sc=hit+(t.includes(b)?.5:0);if(hit>=.99&&sc>bs){bs=sc;best=p}});return best}
+const JSON_SHAPE='{"name":string,"brand":string,"concentration":"EDT"|"EDP"|"Parfum"|"Extrait"|"EDC"|"Attar"|"Other","year":number|null,"top":[string],"heart":[string],"base":[string],"source_url":string|null}';
+let scanPhoto=null;
+function finder(html){$('finderBody').innerHTML=html;if(!$('finder').open)$('finder').showModal()}
+const fHead=(t,s)=>`<div class="dh"><div><h2>${t}</h2><p>${s}</p></div><button class="close" data-fclose aria-label="Close">×</button></div>`;
+$('scanBtn').addEventListener('click',()=>$('scanFile').click());
+$('scanFile').addEventListener('change',async()=>{
+ const f=$('scanFile').files[0];$('scanFile').value='';if(!f)return;
+ let small,tn;try{[small,tn]=await Promise.all([shrink(f,1280),thumb(f)])}catch(e){toast('That photo could not be opened');return}
+ scanPhoto=tn;
+ finder(fHead('Reading your bottle','Looking for the name on the label or box.')+`<div class="db"><div style="display:flex;gap:16px;align-items:center"><img class="scanimg" src="${esc(tn)}" alt=""><div class="wait"><span class="spin"></span>Reading the label…</div></div></div>`);
+ const S=await getSample();
+ if(!S){finder(fHead('Photo reading is not available here','Search by name instead, or add it with your own notes.')+'<div class="db"><button class="btn p" data-fclose>OK</button></div>');return}
+ try{
+  const v=await S.json(`You are a perfume expert. Look at this photo of a perfume bottle or box. Read the label text and identify the perfume. Reply with JSON only, in this shape: {"found":boolean,"label_text":string,"confidence":"high"|"medium"|"low","inspired_by":string|null,"perfume":${JSON_SHAPE}}. For notes, give the brand's published top, heart and base notes as best you know them; use empty arrays if you don't know. If the label names another brand's perfume (a clone or "inspired by"), put that original in inspired_by and still use the label's own name and brand.`,{images:[small],modelTier:'default'});
+  showScan(v);
+ }catch(e){finder(fHead('Could not read the photo',e&&e.code==='rate_limited'?'Too many requests just now. Try again in a minute.':'Try a closer, well-lit photo of the label, or search by name.')+'<div class="db"><button class="btn p" data-fclose>OK</button></div>')}
+});
+function showScan(v){
+ const p=v&&v.found?cleanP(v.perfume):null;
+ if(!p){finder(fHead("Couldn't find a name",'Try a closer photo of the front label, or search by name.')+`<div class="db"><p class="mute">${esc(v&&v.label_text?'Text seen: '+String(v.label_text).slice(0,200):'')}</p><button class="btn p" data-fclose>OK</button></div>`);return}
+ const m=matchDB(p.name,p.brand);
+ const conf=['high','medium','low'].includes(v.confidence)?v.confidence:'medium';
+ const shown=m||{...p,id:'ai-'+hash(p.name+p.brand)};
+ pendingAI=m?null:p;
+ finder(fHead(esc(shown.name),`${esc(shown.brand)} · ${esc(shown.conc||'')} · ${conf} confidence${v.inspired_by?' · inspired by '+esc(String(v.inspired_by).slice(0,80)):''}`)+`<div class="db"><div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:14px"><img class="scanimg" src="${esc(scanPhoto)}" alt=""><div><p style="margin:0 0 8px">${m?'Found in the Accorda database.':'Not in the Accorda database yet, so these notes come from AI. Check them against your box.'}</p>${accChips(shown,3)}</div></div>
+ ${tiers(shown)}<div class="acts">${m?(owns(m.id)?`<button class="btn d" data-setphoto="${esc(owns(m.id).id)}">Use this photo for my bottle</button>`:`<button class="btn p" data-addscan="${esc(m.id)}">Add to my shelf with this photo</button>`):`<button class="btn p" data-addai="1">Add to my shelf with this photo</button>`}<button class="btn" data-fclose>Cancel</button></div></div>`);
+}
+let pendingAI=null,worldHits=[];
+async function worldSearch(q){
+ finder(fHead('Searching every perfume','Looking up “'+esc(q)+'” beyond the Accorda database.')+'<div class="db"><div class="wait"><span class="spin"></span>Searching…</div></div>');
+ const S=await getSample();
+ if(!S){finder(fHead('Wider search is not available here','Add it with your own notes instead.')+`<div class="db"><button class="btn p" data-custom="1">Add with my own notes</button></div>`);return}
+ let web=false;try{web=!!(await S.limits()).webSearch}catch(e){}
+ try{
+  const v=await S.json(`You are a perfume database. Find up to 5 real perfumes that best match the search "${q.replace(/"/g,"'").slice(0,80)}" (name, brand, or both), most likely first. ${web?'Use official brand pages or major retailers for the notes. ':''}Reply with JSON only: {"results":[${JSON_SHAPE}]}. Use the brand's published top, heart and base notes; empty arrays if unknown. If nothing matches, return {"results":[]}.`,{modelTier:'default',webSearch:web});
+  worldHits=(v&&Array.isArray(v.results)?v.results:[]).map(cleanP).filter(Boolean).slice(0,5);
+  if(!worldHits.length){finder(fHead('No matches found','Check the spelling, or add it with your own notes.')+`<div class="db"><button class="btn p" data-custom="1">Add with my own notes</button></div>`);return}
+  finder(fHead('Results for “'+esc(q)+'”','Notes found by AI search: check them against your box.')+`<div class="db">${worldHits.map((p,i)=>{const m=matchDB(p.name,p.brand);return `<div class="hit"><div class="mini" style="width:46px;height:60px;border-radius:10px;background:var(--tint);display:grid;place-items:center;flex:none">${bottle({...p,id:'w'+i},'w')}</div><div style="flex:1"><b>${esc(p.name)}</b><span class="mute small">${esc(p.brand)} · ${esc(p.conc)}${p.year?' · '+p.year:''}</span><div>${[...p.top,...p.heart,...p.base].slice(0,5).map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>${p.source?`<a class="small" href="${esc(p.source)}" target="_blank" rel="noopener">Source</a>`:''}</div>${m?`<button class="btn" data-open="${esc(m.id)}">View</button>`:`<button class="btn p" data-worldadd="${i}">Add</button>`}</div>`}).join('')}</div>`);
+ }catch(e){finder(fHead('Search did not work',e&&e.code==='rate_limited'?'Too many requests just now. Try again in a minute.':'Try again, or add it with your own notes.')+`<div class="db"><button class="btn p" data-custom="1">Add with my own notes</button></div>`)}
+}
+async function addCustomP(p,photo){const it={id:newId(),pid:null,custom:{name:p.name,brand:p.brand,conc:p.conc,year:p.year,top:p.top,heart:p.heart,base:p.base,src:p.src==='s'?'s':'ai',source:p.source||null},size:null,addedAt:Date.now()};if(photo)it.photo=photo;if(await saveItem(it)!==false)toast('Added '+p.name)}
+let photoTarget=null;
+$('photoFile').addEventListener('change',async()=>{const f=$('photoFile').files[0];$('photoFile').value='';const it=items.find(i=>i.id===photoTarget);if(!f||!it)return;
+ try{const tn=await thumb(f);await saveItem({...it,photo:tn});toast('Photo saved');if($('detail').open)openDetail(resolve({...it,photo:tn}),{...it,photo:tn})}catch(e){toast('That photo could not be opened')}});
+
+/* ---------- Photo library (owner uploads free-licence photos once, everyone sees them) ---------- */
+let upT=null,upBlob=null;
+function pickPic(kind,key,label){upT={kind,key,label};$('picFile').click()}
+$('picFile').addEventListener('change',async()=>{const f=$('picFile').files[0];$('picFile').value='';if(!f||!upT)return;
+ try{upBlob=await shrink(f,900)}catch(e){toast('That photo could not be opened');return}
+ const prev=URL.createObjectURL(upBlob);const cur=(upT.kind==='note'?notePh:botPh)[upT.key];
+ finder(fHead(esc(upT.kind==='note'?'Photo for '+upT.label:'Catalogue photo'),esc(upT.kind==='note'?'Shown on every perfume with this note, for everyone.':'Shown for '+upT.label+' for everyone, unless they choose their own photo.'))+`<div class="db"><div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><img class="scanimg" style="${upT.kind==='note'?'border-radius:50%;width:120px;aspect-ratio:1':''}" src="${prev}" alt=""><form id="picForm" style="flex:1;min-width:200px" onsubmit="return false"><div class="f"><label for="picCredit">Photo credit (if the licence asks for one)</label><input id="picCredit" placeholder="e.g. Photo: Jane Doe / Wikimedia Commons, CC BY 4.0" value="${esc(cur&&cur.credit||'')}"></div></form></div><p class="small mute">Use photos you took, or ones with a free licence (Pexels, Unsplash, Wikimedia Commons). Don't use images copied from perfume sites or brand pages.</p><div class="acts"><button class="btn p" data-picsave="1">Save photo</button>${cur?'<button class="btn" data-picdel="1">Remove current photo</button>':''}<button class="btn" data-fclose>Cancel</button></div></div>`)});
+async function savePic(){if(!upT||!upBlob||!assetsNS||!dbNS)return;const credit=($('picCredit')&&$('picCredit').value||'').trim().slice(0,160);
+ const b=document.querySelector('[data-picsave]');if(b){b.disabled=true;b.textContent='Saving…'}
+ try{const r=await assetsNS.upload(upBlob,{type:'image/jpeg'});const old=(upT.kind==='note'?notePh:botPh)[upT.key];
+  await dbNS.collection(upT.kind==='note'?'notephotos':'bottlephotos').doc(upT.key).set({id:r.id,credit,label:upT.label,at:Date.now()});
+  if(old&&old.id&&old.id!==r.id){try{await assetsNS.delete(old.id)}catch(e){}}
+  $('finder').close();toast('Photo saved for everyone');upBlob=null;
+ }catch(e){toast(e&&e.code==='quota_or_state'?'Photo storage is full':e&&e.code==='rate_limited'?'Too many uploads, try again shortly':'Could not save the photo');if(b){b.disabled=false;b.textContent='Save photo'}}}
+async function delPic(){if(!upT||!dbNS)return;const old=(upT.kind==='note'?notePh:botPh)[upT.key];
+ try{await dbNS.collection(upT.kind==='note'?'notephotos':'bottlephotos').doc(upT.key).delete();if(old&&old.id&&assetsNS){try{await assetsNS.delete(old.id)}catch(e){}}$('finder').close();toast('Photo removed')}catch(e){toast('Could not remove the photo')}}
+const LIB_KEYS=()=>{const m=new Map();NOTE_ART.forEach(([k])=>m.set(k,k));DB.forEach(p=>[...p.top,...p.heart,...p.base].forEach(n=>{const k=noteKey(n);if(!m.has(k))m.set(k,n)}));return [...m.entries()]};
+function renderLib(){const el=$('lib');if(!canEdit||!assetsNS||!$('libDlg').open){el.innerHTML='';return}
+ const L=LIB_KEYS();const done=L.filter(([k])=>notePh[k]).length;const bd=DB.filter(p=>botPh[p.id]).length;
+ el.innerHTML=`<div class="libh"><div><p style="margin:0"><b>${done} of ${L.length}</b> notes and <b>${bd} of ${DB.length}</b> perfumes have photos.</p><p class="mute small" style="margin:6px 0 0">Tap a tile to add one photo, or upload many at once. To match them automatically, name each file after the note or perfume, e.g. <b>bergamot.jpg</b>, <b>oud.jpg</b>, <b>tf-noir-extreme.jpg</b> or <b>Noir Extreme.jpg</b>. Use your own photos or free-licence ones (Pexels, Unsplash, Wikimedia Commons), not images copied from perfume sites.</p><p style="margin:12px 0 0"><button class="btn p" data-bulk="1">Upload many photos</button></p></div><label class="sw"><input type="checkbox" id="editPicsT"${editPics?' checked':''}> Show photo buttons on perfume pages</label></div>
+ <details class="libd"${done<L.length?' open':''}><summary>Note photos</summary><div class="nts">${L.map(([k,label])=>{const u=assetUrl(notePh[k]);return `<button class="nt libt" data-npic="${esc(k)}"><i${u?' class="ph"':''}>${u?`<img src="${esc(u)}" alt="" loading="lazy">`:`<svg viewBox="0 0 64 64" aria-hidden="true">${artFor(label)}</svg>`}<span class="nedit">${u?'✎':'+'}</span></i>${esc(label)}</button>`}).join('')}</div></details>
+ <details class="libd"><summary>Perfume catalogue photos</summary><div class="nts">${DB.map(p=>{const u=assetUrl(botPh[p.id]);return `<button class="nt libt" data-bpic="${esc(p.id)}"><i class="sq${u?' ph':''}">${u?`<img src="${esc(u)}" alt="" loading="lazy">`:bottle(p,'lib')}<span class="nedit">${u?'✎':'+'}</span></i>${esc(p.name)}</button>`}).join('')}</div></details>`;
+ $('editPicsT').addEventListener('change',e=>{editPics=e.target.checked;try{localStorage.setItem('sillage.editpics',editPics?'1':'0')}catch(_){}});
+}
+
+function matchFile(name){const k=slugN(name.replace(/\.[a-z0-9]+$/i,''));const L=LIB_KEYS();
+ const n=L.find(([key])=>key===k)||L.find(([key,label])=>slugN(label)===k);if(n)return{kind:'note',key:n[0],label:n[1]};
+ const p=DB.find(p=>p.id===k||slugN(p.name)===k||slugN(p.brand+' '+p.name)===k);return p?{kind:'bottle',key:p.id,label:p.name}:null}
+let bulkQ=[];
+$('bulkFile').addEventListener('change',()=>{const fs=[...$('bulkFile').files].slice(0,200);$('bulkFile').value='';if(!fs.length)return;
+ bulkQ=fs.map(f=>({f,m:matchFile(f.name)}));const ok=bulkQ.filter(x=>x.m),no=bulkQ.filter(x=>!x.m);
+ finder(fHead('Upload '+ok.length+' photo'+(ok.length===1?'':'s'),no.length?no.length+' file name'+(no.length===1?' was':'s were')+' not recognised':'All file names recognised')+`<div class="db">${ok.slice(0,60).map(x=>`<p class="small" style="margin:2px 0">${esc(x.f.name)} → <b>${esc(x.m.label)}</b> ${x.m.kind==='note'?'(note)':'(perfume)'}</p>`).join('')}${no.length?`<p class="small mute" style="margin-top:10px">Not recognised: ${no.slice(0,30).map(x=>esc(x.f.name)).join(', ')}. Rename them after a note or perfume and try again.</p>`:''}<div class="f" style="margin-top:12px"><label for="bulkCredit">Photo credit for all, if the licence asks for one</label><input id="bulkCredit" placeholder="e.g. Pexels"></div><p id="bulkProg" class="small mute"></p><div class="acts">${ok.length?`<button class="btn p" data-bulkgo="1">Upload ${ok.length}</button>`:''}<button class="btn" data-fclose>Cancel</button></div></div>`)});
+async function runBulk(){const ok=bulkQ.filter(x=>x.m);const credit=($('bulkCredit').value||'').trim().slice(0,160);const b=document.querySelector('[data-bulkgo]');if(b)b.disabled=true;let n=0,bad=0;
+ for(const x of ok){try{const blob=await shrink(x.f,900);const r=await assetsNS.upload(blob,{type:'image/jpeg'});const old=(x.m.kind==='note'?notePh:botPh)[x.m.key];
+  await dbNS.collection(x.m.kind==='note'?'notephotos':'bottlephotos').doc(x.m.key).set({id:r.id,credit,label:x.m.label,at:Date.now()});
+  if(old&&old.id&&old.id!==r.id){try{await assetsNS.delete(old.id)}catch(e){}}n++}catch(e){bad++;if(e&&(e.code==='quota_or_state'||e.code==='rate_limited'))break}
+  const pg=$('bulkProg');if(pg)pg.textContent=`Uploaded ${n} of ${ok.length}${bad?` · ${bad} failed`:''}`}
+ toast(`${n} photo${n===1?'':'s'} added for everyone`);bulkQ=[];setTimeout(()=>{if($('finder').open)$('finder').close()},900)}
+
+/* ---------- Search ---------- */
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,' and ').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+const ALIAS={jpg:'jean paul gaultier',jp:'jean paul gaultier',gaultier:'jean paul gaultier',ysl:'yves saint laurent',tf:'tom ford',ck:'calvin klein',mfk:'maison francis kurkdjian',pdm:'parfums de marly',adg:'acqua di gio',br540:'baccarat rouge 540',br:'baccarat rouge',cdg:'comme des garcons',dg:'dolce gabbana',lv:'louis vuitton',nr:'narciso rodriguez',edp:'',edt:'',perfume:'',parfum:'',cologne:'',fragrance:'',by:'',for:'',men:'',women:''};
+const lev=(a,b)=>{if(a===b)return 0;const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]};
+const qTokens=q=>norm(q).split(' ').flatMap(t=>t in ALIAS?(ALIAS[t]?ALIAS[t].split(' '):[]):[t]).filter(Boolean);
+const SIDX=new Map();
+function idx(p){let x=SIDX.get(p.id);if(!x){const toks=norm(p.name+' '+p.brand+' '+(p.brand==='Jean Paul Gaultier'?'jpg':'')).split(' ');const pairs=[];for(let i=0;i<toks.length-1;i++)pairs.push(toks[i]+toks[i+1]);x={toks,pairs,compact:toks.join('')};SIDX.set(p.id,x)}return x}
+function tokScore(t,x){let best=0;for(const k of x.toks){if(k===t)return 3;if(k.startsWith(t)&&t.length>=2)best=Math.max(best,2.5);else if(t.length>=4&&lev(t,k)<=(t.length>=7?2:1))best=Math.max(best,2)}
+ for(const k of x.pairs){if(k===t||(t.length>=5&&lev(t,k)<=2))best=Math.max(best,2.4)}
+ if(!best&&t.length>=4&&x.compact.includes(t))best=1.5;return best}
+function search(q){const ts=qTokens(q);if(!ts.length)return[];
+ return DB.map(p=>{const x=idx(p);let s=0,miss=0;for(const t of ts){const v=tokScore(t,x);if(v)s+=v;else miss++}
+  return{p,s,miss}}).filter(r=>r.s>0&&r.miss<=Math.max(0,Math.floor((ts.length-1)/3))).sort((a,b)=>a.miss-b.miss||b.s-a.s).slice(0,10).map(r=>r.p)}
+function prefixSearch(q){const t=norm(q);if(!t)return[];return DB.map(p=>{const words=norm(p.brand+' '+p.name).split(' ');const brand=norm(p.brand);const name=norm(p.name);let score=0;if(brand.startsWith(t))score=100+(brand===t?20:0);else if(name.startsWith(t))score=95;else if(words.some(w=>w.startsWith(t)))score=80;else if(t.length>=2&&words.some(w=>w.includes(t)))score=45;return{p,score}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.p.name.localeCompare(b.p.name)).slice(0,8).map(x=>x.p)}
+let wq='',wState='',wTimer=0;const wCache=new Map();
+const strip=s=>norm(s).replace(/\b(eau de (parfum|toilette|cologne)|edp|edt|parfum|extrait|pour homme|for men)\b/g,' ').replace(/\s+/g,' ').trim();
+function exactDB(h){const n=strip(h.name),b=norm(h.brand).split(' ')[0];return DB.find(p=>strip(p.name)===n&&norm(p.brand).split(' ')[0]===b)||null}
+function hitRow(h,key,i){const p=exactDB(h);
+ if(p)return `<div class="rr"><span class="mini">${pic(p,owns(p.id),'s')}</span><span class="grow" data-open="${esc(p.id)}"><b>${esc(p.name)}</b><span class="mute small">${esc(p.brand)} · ${esc(p.conc)}${p.year?' · '+p.year:''}</span><br>${accChips(p,3)}</span>${owns(p.id)?'<span class="small" style="color:var(--ok);font-weight:600">In collection</span>':`<button class="btn p" data-add="${esc(p.id)}">Add</button>`}</div>`;
+ return `<div class="rr" role="button" tabindex="0" data-wview="${esc(key)}|${i}"><span class="mini">${pic({...h,id:'suggest-'+slugN((h.brand||'')+'-'+h.name)},false,'s')}</span><span class="grow"><b>${esc(h.name)}</b><span class="mute small">${esc(h.brand)} · ${esc(h.conc)}${h.year?' · '+h.year:''}</span><br>${[...h.top,...h.heart,...h.base].slice(0,3).map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</span><span class="small mute">View ›</span></div>`}
+function renderResults(){const q=$('q').value.trim();const box=$('results');clearTimeout(wTimer);if(!q){box.innerHTML='';return}const key=norm(q);const hits=wCache.get(key);const local=prefixSearch(q);let html='<div class="suggest-hint">Suggestions · perfumes and brands</div>';if(hits&&hits.length){html+=hits.map((h,i)=>hitRow(h,key,i)).join('')}else if(local.length){html+=local.map(p=>`<div class="rr" role="button" tabindex="0" data-open="${esc(p.id)}"><span class="mini">${pic(p,owns(p.id),'s')}</span><span class="grow"><b>${esc(p.name)}</b><span class="mute small">${esc(p.brand)} · ${esc(p.conc||'')}</span></span><span class="small mute">View ›</span></div>`).join('')}else if(wState==='error'&&wq===key){html+='<div class="rr"><span class="mute grow">No live match returned.</span></div>'}else{html+='<div class="rr"><span class="spin"></span><span class="mute">Searching worldwide…</span></div>'}if((!hits||!hits.length)&&q.length>=2)html+=`<a class="world" href="https://www.fragrantica.com/search/?query=${encodeURIComponent(q)}" target="_blank" rel="noopener">Search “${esc(q)}” on Fragrantica ↗</a>`;box.innerHTML=html;if(!hits&&q.length>=2&&wState!=='loading'&&wState!=='error')wTimer=setTimeout(()=>worldInline(q),260)}
+async function askWorld(S,q,web){
+ const prompt=`You are a live worldwide perfume search. The user typed "${q.replace(/"/g,"'").slice(0,80)}". It may use nicknames (JPG = Jean Paul Gaultier, YSL = Yves Saint Laurent, TF = Tom Ford, MFK = Maison Francis Kurkdjian, PDM = Parfums de Marly), misspellings (Ultramail = Ultra Male) or a partial name. List up to 8 real, released perfumes that best match, most likely first, including the well-known versions and flankers of that line (for example Elixir, Parfum, Intense). Reply with JSON only: {"results":[${JSON_SHAPE}]}. Use the brand's published top, heart and base notes; empty arrays if unknown. Never invent a perfume.`;
+ try{return await S.json(prompt,{modelTier:'default',webSearch:web})}catch(e){
+  try{const t=await S(prompt,{modelTier:'default'});const m=String(t&&t.text||t||'').match(/\{[\s\S]*\}/);return m?JSON.parse(m[0]):null}catch(e2){return null}}}
+const SCENTO_API='https://www.scento.com/api/perfume/v1';
+async function searchScento(q){
+ const u=SCENTO_API+'/search?q='+encodeURIComponent(q)+'&kind=perfume';
+ const r=await fetch(u,{headers:{Accept:'application/json'}});if(!r.ok)throw new Error('Scento search failed');
+ const j=await r.json(),matches=j&&j.detail&&Array.isArray(j.detail.matches)?j.detail.matches:[];
+ const chosen=matches.slice(0,8);
+ const records=await Promise.all(chosen.map(async m=>{
+  const page=typeof m.page==='string'?m.page:'';let pageSlug='';
+  if(page){try{pageSlug=new URL(page).pathname.split('/').filter(Boolean).pop()||''}catch(e){}}
+  const candidates=[m.slug,m.id,slugN(m.name||''),pageSlug].filter((v,i,a)=>typeof v==='string'&&v&&a.indexOf(v)===i);
+  for(const slug of candidates){try{
+   const d=await fetch(SCENTO_API+'/perfumes/'+encodeURIComponent(slug),{headers:{Accept:'application/json'}});
+   if(!d.ok)continue;const x=await d.json(),v=x&&x.detail?x.detail:{};const py=v.pyramid||{};
+   if(!v.name&&!py.top&&!py.heart&&!py.base)continue;
+   const cc=String(v.concentration||'').toLowerCase();
+   return cleanP({name:v.name||m.name,brand:v.house||m.house,concentration:/toilette|edt/.test(cc)?'EDT':/extrait/.test(cc)?'Extrait':'EDP',year:Number.isInteger(v.year)?v.year:null,top:py.top||[],heart:py.heart||[],base:py.base||[],source_url:page||((x.scento_page||{}).url)||null,src:'s'});
+  }catch(e){}}
+  return null;
+ }));
+ return records.filter(Boolean);
+}
+async function worldInline(q){const key=norm(q);if(!key||(wState==='loading'&&wq===key))return;wq=key;wState='loading';
+ const local=[...prefixSearch(q),...search(q)].filter((p,i,a)=>a.findIndex(x=>x.id===p.id)===i).map(p=>({name:p.name,brand:p.brand,conc:p.conc,concentration:p.conc,year:p.year,top:p.top,heart:p.heart,base:p.base,src:p.src,id:p.id}));
+ if(local.length){wCache.set(key,local.slice(0,8));wState='';if(norm($('q').value)===key)renderResults()}
+ let remote=[];let fromScento=false;
+ try{remote=await searchScento(q);fromScento=remote.length>0}catch(e){}
+ if(!remote.length){const S=await getSample();if(S){let web=false;try{web=!!(await S.limits()).webSearch}catch(e){}
+  let v=await askWorld(S,q,false);remote=(v&&Array.isArray(v.results)?v.results:[]).map(cleanP).filter(Boolean);
+  if(!remote.length&&web){const v2=await askWorld(S,q,true);if(v2)remote=(Array.isArray(v2.results)?v2.results:[]).map(cleanP).filter(Boolean)}
+ }}
+ if(wq!==key)return;
+ const seen=new Set();const merged=[];
+ for(const h of [...local,...remote]){const k=norm((h.brand||'')+' '+(h.name||''));if(!k||seen.has(k))continue;seen.add(k);merged.push(h)}
+ if(merged.length){wCache.set(key,merged.slice(0,8));wState=''}else wState='error';
+ if(norm($('q').value)===key)renderResults()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-search-chip]');if(!b)return;location.hash='#explore';$('q').value=b.dataset.searchChip;$('q').focus();renderResults();worldInline(b.dataset.searchChip)});
+$('q').addEventListener('input',renderResults);
+$('q').addEventListener('keydown',e=>{const rows=[...$('results').querySelectorAll('.rr[role=button]')];if(e.key==='ArrowDown'&&rows.length){e.preventDefault();rows[0].focus();return}if(e.key==='Enter'&&document.activeElement&&document.activeElement.matches('.rr[role=button]')){document.activeElement.click();return}if(e.key==='Enter'&&$('q').value.trim()){$('q').blur();clearTimeout(wTimer);if(!wCache.has(norm($('q').value)))worldInline($('q').value.trim());else worldSearch($('q').value.trim())}});$('results').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.rr[role=button]'))e.target.click()});
+
+
+/* ---------- Detail ---------- */
+const lum=h=>{const n=parseInt(h.slice(1),16);return(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255};
+const tiers=p=>[['Top notes','first 30 minutes',p.top],['Heart notes','30 minutes to 3 hours',p.heart],['Base notes','3 hours on',p.base]].map(([l,t,a])=>`<div class="tierc"><h4><span>${l}<small>${t}</small></span></h4><div class="ntc">${a.map(noteTile).join('')||'<span class="mute small">None listed</span>'}</div></div>`).join('');
+const WICON={day:'<circle cx="24" cy="24" r="8" fill="#f0b23a"/><path d="M24 6v6M24 36v6M6 24h6M36 24h6M11 11l4 4M33 33l4 4M11 37l4-4M33 15l4-4" stroke="#f0b23a" stroke-width="3" stroke-linecap="round"/>',night:'<path d="M28 7a17 17 0 1 0 13 27A14 14 0 0 1 28 7z" fill="#8b88c4"/><circle cx="36" cy="12" r="1.8" fill="#8b88c4"/><circle cx="41" cy="20" r="1.3" fill="#8b88c4"/>'};
+function openDetail(p,it){
+ loadOBFPhoto(p);
+ const P=profile(p);const own=it||owns(p.id);
+ const mates=shelf().filter(x=>x.p.id!==p.id).map(x=>({x,r:pair(p,x.p)})).sort((a,b)=>(b.r.raw+wxBoost(b.x.p))-(a.r.raw+wxBoost(a.x.p))).slice(0,3);
+ const R=recsFor(p,3);const top=P.dom.slice(0,8);const amx=top.length?top[0][1]:1;
+ const smx=Math.max(...P.seas)||1;const dn=Math.max(P.day,1-P.day)||1;
+ const wear=[['Winter',SICON[3],P.seas[3]/smx,'#7fb2d6'],['Spring',SICON[0],P.seas[0]/smx,'#9bc77f'],['Summer',SICON[1],P.seas[1]/smx,'#f0b23a'],['Autumn',SICON[2],P.seas[2]/smx,'#d08a52'],['Day',WICON.day,P.day/dn,'#e9a93a'],['Night',WICON.night,(1-P.day)/dn,'#8b88c4']];
+ const fit=wx?Math.round(fitNow(p)*100):null;
+ const obfCredit=OBF_PHOTOS.get(p.id);const cr=[...new Set([...p.top,...p.heart,...p.base].map(n=>notePh[noteKey(n)]).concat([botPh[p.id]]).filter(x=>x&&x.credit).map(x=>x.credit).concat(obfCredit?[obfCredit.credit]:[]))];
+ $('detailBody').innerHTML=`<div class="dbar"><button class="close2" data-close aria-label="Close">×</button></div>
+ <div class="pg">
+  <div class="phead">
+   <div class="pimg">${pic(p,own,'d')}</div>
+   <div class="pinfo">
+    <span class="pbrand">${esc(p.brand)}</span>
+    <h2>${esc(p.name)}</h2>
+    <p class="mute" style="margin:6px 0 0">${esc(p.conc||'')}${p.year?' · '+esc(p.year):''}${own&&own.size?' · '+esc(own.size)+' ml':''}${p.aud?' · '+AUDN[p.aud]:''}</p>
+    <span class="badge2">${esc(SRC[p.src]||SRC.u)}</span>${p.source&&/^https:\/\//.test(p.source)?` <a class="badge2" href="${esc(p.source)}" target="_blank" rel="noopener">Source</a>`:''}
+    <h4 class="sect">Main accords</h4>
+    <div class="accb">${top.map(([k,x])=>{const c=ACC[k][1];return `<div style="width:${Math.max(34,Math.round(x/amx*100))}%;background:${c};color:${lum(c)>.62?'#2a1f22':'#fff'}">${ACC[k][0].toLowerCase()}</div>`}).join('')}</div>
+    <div class="acts">${own?`<span class="owned">In your collection</span>`:`<button class="btn p" data-add="${esc(p.id)}">+ Add to my collection</button>`}${mates.length||R.length?`<a class="btn" href="#pairs-${esc(p.id)}" data-jump="1">See what layers with it</a>`:''}</div>
+   </div>
+  </div>
+  <div class="wearc"><h4 class="sect"><span>When to wear</span></h4><div class="wgrid">${wear.map(([l,ic,v,c])=>`<div><svg viewBox="0 0 48 48" aria-hidden="true">${ic}</svg><span>${l}</span><i><b style="width:${Math.round(v*100)}%;background:${c}"></b></i><small>${Math.round(v*100)}</small></div>`).join('')}</div>
+   <p class="small mute" style="text-align:center;margin:10px 0 0">${P.heavy>.66?'Heavy and long-lasting: 1–2 sprays.':P.heavy<.35?'Light and fresh: reapply after a few hours.':'Medium weight: 2–3 sprays.'}${fit!=null?` Right now in ${esc(wx.city||'your area')} (${Math.round(wx.feels??wx.temp)}°C): ${fit>=58?'a great choice':fit>=44?'works fine':'better saved for another day'}.`:''}</p></div>
+  <div class="pyr"><h4 class="sect"><span>Perfume pyramid</span></h4>${tiers(p)}${cr.length?`<p class="small mute" style="text-align:center">Photos: ${cr.map(esc).join(' · ')}${obfCredit&&obfCredit.url?` · <a href="${esc(obfCredit.url)}" target="_blank" rel="noopener">Open Beauty Facts product record</a>`:''}</p>`:''}</div>
+  <div id="pairs-${esc(p.id)}" class="ppairs">
+  ${mates.length?`<h4 class="sect"><span>Layers best with, from your collection</span></h4>${mates.map(m=>`<div class="row" data-duo="${esc(p.id)}|${esc(m.x.p.id)}"><span class="mini">${pic(m.x.p,m.x.it,'m')}</span><span><b>${esc(m.x.p.name)}</b><span class="mute small">${esc(m.x.p.brand)} · ${esc(m.r.verdict[0].toLowerCase())}</span></span><div class="bar"><i style="width:${m.r.s}%"></i></div><b>${m.r.s}</b></div>`).join('')}`:''}
+  ${R.length?`<h4 class="sect" style="margin-top:22px"><span>Worth adding to layer with it</span></h4>${R.map(m=>`<div class="row" data-duo="${esc(p.id)}|${esc(m.q.id)}"><span class="mini">${pic(m.q,null,'r')}</span><span><b>${esc(m.q.name)}</b><span class="mute small">${esc(m.q.brand)} · ${esc(m.r.verdict[0].toLowerCase())}</span></span><div class="bar"><i style="width:${m.r.s}%"></i></div><b>${m.r.s}</b></div>`).join('')}`:''}
+  </div>
+  <div class="acts" style="justify-content:center;margin-top:24px">${editPics&&assetsNS&&BYID[p.id]?`<button class="btn" data-bpic="${esc(p.id)}">${assetUrl(botPh[p.id])?'Change':'Add'} catalogue photo</button>`:''}${own?`<button class="btn d" data-photo="${esc(own.id)}">${photoOf(own,p)?'Change my photo':'Add my photo'}</button><button class="btn" data-edit="${esc(own.id)}">Edit notes</button><button class="btn" data-remove="${esc(own.id)}">Remove from collection</button>`:''}</div>
+ </div>`;
+ const d=$('detail');if(!d.open)d.showModal();d.scrollTop=0;
+}
+
+/* ---------- Editor ---------- */
+let editing=null;
+function openEditor(it,prefill){
+ editing=it||null;const p=it?resolve(it):null;
+ $('edTitle').textContent=it?'Edit notes':'Add with your own notes';
+ $('edName').value=p?p.name:(prefill||'');$('edBrand').value=p?p.brand:'';$('edConc').value=p&&CONCS.includes(p.conc)?p.conc:(p?'Other':'EDP');
+ $('edSize').value=it&&it.size?it.size:'';$('edTop').value=p?p.top.join(', '):'';$('edHeart').value=p?p.heart.join(', '):'';$('edBase').value=p?p.base.join(', '):'';
+ if($('detail').open)$('detail').close();if($('finder').open)$('finder').close();$('editor').showModal();
+}
+$('edForm').addEventListener('submit',async e=>{e.preventDefault();
+ const c={name:$('edName').value.trim().slice(0,80),brand:$('edBrand').value.trim().slice(0,60),conc:$('edConc').value,year:null,top:SPLIT($('edTop').value).slice(0,20),heart:SPLIT($('edHeart').value).slice(0,20),base:SPLIT($('edBase').value).slice(0,20),src:'u'};
+ if(!c.name)return;const size=parseInt($('edSize').value)||null;
+ const it=editing?{...editing,custom:c,size}:{id:newId(),pid:null,custom:c,size,addedAt:Date.now()};
+ await saveItem(it);$('editor').close();toast(editing?'Notes saved':'Added '+c.name)});
+['edClose','edCancel'].forEach(i=>$(i).addEventListener('click',()=>$('editor').close()));
+
+
+/* ---------- Views ---------- */
+let season=curSeason(),tod='auto',layerBase=null,fam='all';
+function renderShelf(){
+ const S=shelf();
+ S.sort((a,b)=>(b.it.addedAt||0)-(a.it.addedAt||0));
+ $('shelfTitle').textContent=S.length?`My collection · ${S.length} bottle${S.length>1?'s':''}`:'My collection';
+ const ml=S.reduce((s,x)=>s+(x.it.size||0),0);
+ $('shelfSub').textContent=S.length?`${new Set(S.map(x=>x.p.brand)).size} houses${ml?` · ${ml} ml in total`:''} · tap a bottle to see its notes and what it pairs with`:'The perfumes you own. Tap + Add a perfume to start.';
+ if(!S.length){$('tonight').innerHTML='';
+  $('shelf').style.display='block';
+  $('shelf').innerHTML=`<div class="empty"><h3>Start your collection</h3><p class="mute">Tap <b>+ Add a perfume</b> to search for one, or scan a bottle with your camera.</p><p class="tools" style="justify-content:center"><button class="btn p" data-scan="1">Scan a bottle</button>${isOwner?'<button class="btn d" id="importBtn">Add my 17 bottles from the photos</button>':''}</p></div>`;
+  const ib=$('importBtn');if(ib)ib.addEventListener('click',importOwned);return}
+ $('shelf').style.display='';
+ $('shelf').innerHTML=S.map(({it,p})=>`<button class="bot" data-item="${esc(it.id)}"><span class="ph${assetUrl(botPh[p.id])?' iscat':photoOf(it,p)?' isph':''}">${pic(p,it,'c')}</span><span class="plank"></span><b>${esc(p.name)}</b><span class="mute small">${esc(p.brand)}</span></button>`).join('');
+ const bp=bestPairs(1)[0];
+ const W=wearGroups();
+ $('tonight').innerHTML=bp?`<div class="tonight"><div style="flex-basis:100%"><span class="mute small">Wearable right now: ${W.g.length} great, ${W.o.length} okay</span> · <a href="#seasons" style="color:var(--rose)">See which</a></div><div><span class="mute small">${wx?`Best layer for today in ${esc(wx.city)}, ${Math.round(wx.temp)}°C`:`Best layer for ${SNAME[season].toLowerCase()} on your shelf`}</span><br><b>${esc(bp.a.name)} + ${esc(bp.b.name)}</b></div><button class="btn p" data-duo="${esc(bp.a.id)}|${esc(bp.b.id)}">See how it smells · ${bp.r.s}</button></div>`:'';
+}
+function bestPairs(n){
+ const S=shelf().map(x=>x.p);const out=[];
+ for(let i=0;i<S.length;i++)for(let j=i+1;j<S.length;j++){const r=pair(S[i],S[j]);out.push({a:S[i],b:S[j],r,k:r.raw+(fitNow(S[i])+fitNow(S[j]))*14})}
+ return out.sort((x,y)=>y.k-x.k).slice(0,n);
+}
+const pairCard=(a,b,r,title,open)=>{const st=story(a,b);return `<div class="pair"><div class="h"><h3>${title||esc(b.name)}</h3><span class="score" style="color:${r.verdict[1]}">${r.s}</span></div><span class="small" style="color:${r.verdict[1]};font-weight:600">${r.verdict[0]}</span><div class="meter"><i style="width:${r.s}%;background:${r.verdict[1]}"></i></div>
+<details class="smell"${open?' open':''}><summary>What it will smell like</summary>
+<div class="blend">${st.top.map(([k,x])=>`<span style="flex:${x};background:${ACC[k][1]}" title="${ACC[k][0]}"></span>`).join('')}</div>
+<div class="blendk">${st.top.map(([k])=>`<span class="chip"><i class="dot" style="background:${ACC[k][1]}"></i>${ACC[k][0]}</span>`).join('')}</div>
+<ol class="steps">${st.steps.map(([h,t,s])=>`<li><b>${h}</b> <span class="mute small">${t}</span><p>${esc(s)}</p></li>`).join('')}</ol>
+<p class="overall">${esc(st.overall)}</p></details>
+<p class="lab" style="margin:12px 0 2px">Why this score</p><ul>${r.why.map(w=>`<li>${esc(w)}</li>`).join('')||'<li>No strong bridges or clashes.</li>'}</ul><div class="how">${esc(r.how)} Best in ${SNAME[r.season.indexOf(Math.max(...r.season))].toLowerCase()}.</div></div>`};
+
+function renderLayer(){
+ const S=shelf().map(x=>x.p);
+ if(S.length<1){$('layerPick').innerHTML='';$('partners').innerHTML='<div class="empty"><h3>Add a perfume first</h3><p class="mute">Layering suggestions start from the perfumes on your shelf.</p></div>';$('pa').innerHTML=$('pb').innerHTML='';$('duoOut').innerHTML='';$('bestPairs').innerHTML='';return}
+ if(!layerBase||!S.find(p=>p.id===layerBase))layerBase=S[0].id;
+ $('layerPick').innerHTML=S.map(p=>`<button data-base="${esc(p.id)}" class="${p.id===layerBase?'on':''}">${esc(p.name)}</button>`).join('');
+ const base=S.find(p=>p.id===layerBase);
+ $('partners').innerHTML=(wx?`<p class="small mute" style="margin:-6px 0 12px">Ranked for today's weather${wx.city?' in '+esc(wx.city):''} as well as how well they blend.</p>`:'')+S.filter(p=>p.id!==base.id).map(p=>({p,r:pair(base,p)})).sort((a,b)=>(b.r.raw+wxBoost(b.p))-(a.r.raw+wxBoost(a.p))).slice(0,4).map((x,i)=>pairCard(base,x.p,x.r,esc(x.p.name)+' <span class="mute small">'+esc(x.p.brand)+'</span>',i===0)).join('')
+  +`<p class="lab" style="margin-top:26px">Worth adding: perfumes you don't own that pair with ${esc(base.name)}</p>`
+  +recsFor(base,3).map(x=>pairCard(base,x.q,x.r,esc(x.q.name)+' <span class="mute small">'+esc(x.q.brand)+' · not on your shelf</span>',S.length<2).replace('<div class="how">',`<div class="acts" style="margin:0 0 10px"><button class="btn p" data-add="${esc(x.q.id)}">Add to my shelf</button></div><div class="how">`)).join('');
+ const opts=`<optgroup label="Your shelf">${S.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</optgroup><optgroup label="Not on your shelf">${DB.filter(p=>!owns(p.id)).map(p=>`<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.brand)})</option>`).join('')}</optgroup>`;
+ const va=$('pa').value,vb=$('pb').value;$('pa').innerHTML=opts;$('pb').innerHTML=opts;
+ $('pa').value=findP(va)?va:S[0].id;$('pb').value=findP(vb)?vb:(S[1]||recsFor(S[0],1)[0]?.q||S[0]).id;renderDuo();
+ $('bestPairs').innerHTML=S.length<2?'<p class="mute">Add a second bottle to see pairs from your own shelf.</p>':bestPairs(5).map(x=>`<div class="row" data-duo="${esc(x.a.id)}|${esc(x.b.id)}"><span class="mini">${pic(x.a,items.find(i=>resolve(i)&&resolve(i).id===x.a.id),'m')}</span><span><b>${esc(x.a.name)}</b><span class="mute small">with ${esc(x.b.name)}</span></span><div class="bar"><i style="width:${x.r.s}%"></i></div><b>${x.r.s}</b></div>`).join('');
+}
+function renderDuo(){const a=findP($('pa').value),b=findP($('pb').value);
+ $('duoOut').innerHTML=a&&b?(a.id===b.id?'<p class="mute">Pick two different perfumes.</p>':pairCard(a,b,pair(a,b),esc(a.name)+' + '+esc(b.name),true)):''}
+/* ---------- Weather: what to wear today ---------- */
+const WK='sillage.wx.v1';const wxBoost=p=>wx?fitNow(p)*18:0;let wx=null;try{const c=JSON.parse(localStorage.getItem(WK)||'null');if(c&&c.at&&Date.now()-c.at<3*36e5)wx=c}catch(e){}
+const CLIM={hothumid:['Hot and humid',33,78,'Hot & humid'],hotdry:['Hot and dry',34,25,'Hot & dry'],warm:['Warm',27,55,'Warm'],mild:['Mild',22,55,'Mild'],cool:['Cool',15,50,'Cool'],cold:['Cold',5,50,'Cold']};
+function wxWeights(){if(!wx){const w=[0,0,0,0];w[season]=1;return w}const t=wx.feels??wx.temp;
+ return t>=30?[.2,1,0,0]:t>=25?[.5,.8,.1,0]:t>=20?[1,.4,.4,0]:t>=15?[.5,0,1,.3]:t>=8?[.1,0,.7,1]:[0,0,.3,1]}
+function fitNow(p){const P=profile(p);const w=wxWeights();let f=w.reduce((s,x,i)=>s+x*P.seas[i],0)/w.reduce((s,x)=>s+x,0);
+ if(wx&&wx.hum>70&&(wx.feels??wx.temp)>24)f-=.3*Math.max(0,P.heavy-.5)+.2*(P.v.gourmand||0);
+ const td=todNow();if(td==='day')f*=.5+P.day;if(td==='night')f*=1.5-P.day;return f}
+function todNow(){if(tod!=='auto')return tod;const h=new Date().getHours();return h>=6&&h<17?'day':'night'}
+function wxTip(){if(!wx)return'';const t=wx.feels??wx.temp;
+ return t>=28&&wx.hum>70?'Heat and humidity make scent project hard and turn sweet notes cloying. Go fresh, 1–2 sprays, and spray clothes rather than hot skin.':t>=28?'Dry heat burns off top notes fast. Fresh and woody scents work; reapply at midday.':t>=20?'Comfortable weather suits almost anything. Medium-weight scents shine, 2–3 sprays.':t>=12?'Cool air holds scent close to the body. Warm, spicy and woody perfumes bloom, 3 sprays.':'Cold mutes perfume. Rich amber, vanilla, oud and leather come through best, 3–4 sprays.'}
+const gps=()=>new Promise(res=>{try{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res({lat:+p.coords.latitude.toFixed(2),lon:+p.coords.longitude.toFixed(2)}),()=>res(null),{timeout:8000,maximumAge:6e5})}catch(e){res(null)}});
+async function getWeather(useGps,quiet){
+ let where=null,via='city';
+ if(useGps){$('wx').innerHTML=`<div class="wxc"><div class="wait"><span class="spin"></span>Finding your location…</div></div>`;const g=await gps();if(g){where=`latitude ${g.lat}, longitude ${g.lon}`;via='gps'}else if(!quiet)toast(prof&&prof.city?'Location access is blocked here, so your saved city is used':'Location access is blocked here. Add your city instead')}
+ const city=where||(prof&&prof.city);if(!city){if(!quiet){openProfile();toast('Add your city to your profile')}return}
+ if(!quiet)$('wx').innerHTML=`<div class="wxc"><div class="wait"><span class="spin"></span>Checking the weather ${via==='gps'?'where you are':'in '+esc(city)}…</div></div>`;
+ const S=await getSample();if(!S){wxManual('Live weather isn\u2019t available here. Pick today\u2019s weather instead.');return}
+ let web=false;try{web=!!(await S.limits()).webSearch}catch(e){}
+ const mon=new Date().toLocaleString('en',{month:'long'});
+ try{const v=await S.json(web?`What is the current weather at ${city.replace(/"/g,'')} right now? Search for it. Name the nearest city. Reply with JSON only: {"city":string,"country":string,"temp_c":number,"feels_like_c":number,"humidity":number,"condition":string}`:`What is the typical ${mon} daytime weather in ${city.replace(/"/g,'')}? Reply with JSON only: {"city":string,"country":string,"temp_c":number,"feels_like_c":number,"humidity":number,"condition":string}`,{modelTier:'quick',webSearch:web});
+  const num=x=>typeof x==='number'&&isFinite(x)?x:null;
+  if(!v||num(v.temp_c)===null){wxManual("Couldn't find the weather. Pick today's weather instead.");return}
+  wx={city:String(v.city||city).slice(0,40),country:String(v.country||'').slice(0,40),temp:Math.max(-40,Math.min(55,v.temp_c)),feels:num(v.feels_like_c),hum:Math.max(0,Math.min(100,num(v.humidity)??50)),cond:String(v.condition||'').slice(0,40),typical:!web,via,at:Date.now()};
+  try{localStorage.setItem(WK,JSON.stringify(wx))}catch(e){}render();
+ }catch(e){if(quiet)return;wxManual(e&&e.code==='rate_limited'?'Too many requests just now. Pick today\u2019s weather instead.':"Couldn't check the weather. Pick today's weather instead.")}
+}
+function wxManual(msg){$('wx').innerHTML=`<div class="wxc"><div><p class="lab" style="color:#f4ece4">${esc(msg)}</p><div class="tools">${Object.entries(CLIM).map(([k,c])=>`<button class="btn" data-clim="${k}">${c[3]}</button>`).join('')}</div></div></div>`}
+const SICON=[
+ '<circle cx="24" cy="26" r="7" fill="#f2b8c6"/><circle cx="16" cy="20" r="6" fill="#f6cdd7"/><circle cx="32" cy="20" r="6" fill="#f6cdd7"/><circle cx="18" cy="33" r="6" fill="#f6cdd7"/><circle cx="30" cy="33" r="6" fill="#f6cdd7"/><circle cx="24" cy="26" r="3" fill="#e8a33c"/>',
+ '<circle cx="24" cy="24" r="9" fill="#f2b632"/><path d="M24 6v6M24 36v6M6 24h6M36 24h6M11 11l4 4M33 33l4 4M11 37l4-4M33 15l4-4" stroke="#f2b632" stroke-width="3" stroke-linecap="round"/>',
+ '<path d="M24 6c10 6 14 16 10 26-3 7-10 9-10 9s-7-2-10-9c-4-10 0-20 10-26z" fill="#c8642c"/><path d="M24 12v30M24 22l-6-5M24 30l7-5" stroke="#8a3d16" stroke-width="2" fill="none"/>',
+ '<path d="M24 6v36M8.4 15l31.2 18M8.4 33l31.2-18M18 9l6 5 6-5M18 39l6-5 6 5" stroke="#5d8fb4" stroke-width="3" fill="none" stroke-linecap="round"/>'];
+function wearGroups(){
+ const S=shelf().map(x=>{const P=profile(x.p);const f=fitNow(x.p);const t=wx?(wx.feels??wx.temp):null;
+  const why=t!=null&&t>=27&&P.heavy>.62?'Too heavy for the heat':t!=null&&t>=27&&wx.hum>70&&(P.v.gourmand||0)>.18?'Sweet notes turn cloying in humidity':t!=null&&t<16&&P.heavy<.32?'Too light for the cold':todNow()==='night'&&P.day>.62?'Better for daytime':todNow()==='day'&&P.day<.38?'Better for evening':f>=.6?'Matches today well':'Fine for today';
+  return{...x,f,why}}).sort((a,b)=>b.f-a.f);
+ return{g:S.filter(x=>x.f>=.58),o:S.filter(x=>x.f>=.44&&x.f<.58),l:S.filter(x=>x.f<.44)};
+}
+function renderSeasons(){
+ const city=prof&&prof.city;
+ if(wx){const tp=Math.round(wx.temp),fl=wx.feels!=null?Math.round(wx.feels):null;
+  $('wx').innerHTML=`<div class="wxc"><div class="wxl"><span class="mute2">${wx.manual?'Your pick for today':wx.typical?'Typical '+new Date().toLocaleString('en',{month:'long'})+' weather':'Today'} · ${esc(wx.city)}</span><div class="wxt">${tp}°<small>C</small></div><span>${esc(wx.cond)}${fl!=null&&fl!==tp?` · feels like ${fl}°`:''} · ${Math.round(wx.hum)}% humidity</span></div><div class="wxr"><p>${esc(wxTip())}</p><div class="tools"><button class="btn" data-gps="1">Use my location</button>${wx.manual?'':`<button class="btn" data-wx="1">Refresh</button>`}<button class="btn" data-wxset="1">Set it myself</button></div><p class="small" style="color:#b9cbc8;margin:10px 0 0">${wx.via==='gps'?'From your location':wx.manual?'Set by you':'From your city'} · updated ${new Date(wx.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</p></div></div>`}
+ else $('wx').innerHTML=`<div class="wxc"><div class="wxl"><span class="mute2">Live weather picks</span><div class="wxt" style="font-size:40px">${city?esc(city):'Add your city'}</div><span>See what suits today's temperature and humidity.</span></div><div class="wxr"><div class="tools"><button class="btn p" data-gps="1">Use my location</button>${city?'<button class="btn" data-wx="1">Use '+esc(city)+'</button>':'<button class="btn" data-prof="1">Add my city</button>'}<button class="btn" data-wxset="1">Set it myself</button></div><p class="small" style="color:#b9cbc8;margin:10px 0 0">Your location or city is sent to a web search to look up the weather. If your browser blocks location here, your saved city is used.</p></div></div>`;
+ const S=shelf();
+ const ranked=S.map(x=>({...x,f:fitNow(x.p)})).sort((a,b)=>b.f-a.f);
+ const bp=bestPairs(1)[0];
+ const W=wearGroups();
+ $('wearNow').innerHTML=S.length?`<div class="vh" style="margin-bottom:12px"><div><h2>Wearable right now</h2><p class="mute small" style="margin:6px 0 0">${wx?`${Math.round(wx.feels??wx.temp)}°C${wx.hum>70?', humid':''}, ${todNow()==='day'?'daytime':'evening'}${wx.city?' in '+esc(wx.city):''}`:`${SNAME[season]} ${todNow()==='day'?'daytime':'evening'}. Add the weather above for live picks`}. Updates with the time and weather.</p></div></div><div class="wn">${[['Great right now','g',W.g],['Works','o',W.o],['Save for later','l',W.l]].map(([t,c,L])=>`<div class="wcol w${c}"><p class="lab">${t} <span class="mute small">${L.length}</span></p>${L.map(x=>`<button class="sr" data-item="${esc(x.it.id)}"><span class="mini">${pic(x.p,x.it,'w'+c)}</span><span><b>${esc(x.p.name)}</b><span class="small mute">${esc(x.why)}</span></span></button>`).join('')||'<p class="mute small">None</p>'}</div>`).join('')}</div>`:'';
+ $('today').innerHTML=S.length?`<div class="picks">${ranked.slice(0,3).map((x,i)=>`<button class="pk" data-item="${esc(x.it.id)}"><span class="rank">${i+1}</span><span class="ph">${pic(x.p,x.it,'t')}</span><b>${esc(x.p.name)}</b><span class="mute small">${esc(x.p.brand)}</span></button>`).join('')}${bp?`<button class="pk lay" data-duo="${esc(bp.a.id)}|${esc(bp.b.id)}"><span class="mute small">Layer today</span><span class="duoimg"><span>${pic(bp.a,null,'t1','studio')}</span><span>${pic(bp.b,null,'t2','studio')}</span></span><b>${esc(bp.a.name)} + ${esc(bp.b.name)}</b><span class="small" style="color:var(--rose2)">See how it smells · ${bp.r.s}</span></button>`:''}</div>`:'<div class="empty"><h3>No bottles yet</h3><p class="mute">Add perfumes to get daily picks.</p></div>';
+ $('timeSeg').innerHTML=[['auto','Right now'],['day','Day'],['night','Evening']].map(([k,l])=>`<button data-tod="${k}" class="${k===tod?'on':''}">${l}</button>`).join('');
+ $('seasonGrid').innerHTML=S.length?SNAME.map((n,i)=>{const L=S.map(x=>{const P=profile(x.p);let f=P.seas[i];const td=todNow();if(td==='day')f*=.5+P.day;if(td==='night')f*=1.5-P.day;return{...x,f}}).sort((a,b)=>b.f-a.f).slice(0,5);const mx=L[0]?L[0].f:1;
+  return `<div class="sp s${i}${i===curSeason()?' now':''}"><div class="sph"><svg viewBox="0 0 48 48" aria-hidden="true">${SICON[i]}</svg><h3>${n}</h3>${i===curSeason()?'<span class="chip">Now</span>':''}</div>${L.map(x=>`<button class="sr" data-item="${esc(x.it.id)}"><span class="mini">${pic(x.p,x.it,'s'+i)}</span><span><b>${esc(x.p.name)}</b><span class="bar"><i style="width:${Math.round(x.f/mx*100)}%"></i></span></span></button>`).join('')}</div>`}).join(''):'';
+}
+function renderExplore(){
+ $('dbCount').textContent=`${DB.length} perfumes are ready to browse below. Anything else can be found with the search.`;
+ const R=shelfRecs(6);
+ $('recs').innerHTML=R.length?`<h3 style="font-size:30px;margin-bottom:4px">Recommended for your shelf</h3><p class="mute small" style="margin:0 0 14px">Perfumes you don't own that layer best with what you have${prof&&prof.suggest!=='a'?`, ${prof.suggest==='f'?"women's":"men's"} and unisex only`:''}. Accords your shelf is missing count extra.</p><div class="recg">${R.map(x=>`<div class="rec"><div class="rt"><span class="mini">${pic(x.q,null,'r')}</span><div><b>${esc(x.q.name)}</b><span class="mute small">${esc(x.q.brand)} · ${AUDN[x.q.aud]}</span></div></div><p class="small">Pairs with ${x.best.map(b=>`<button class="lk" data-duo="${esc(b.p.id)}|${esc(x.q.id)}">${esc(b.p.name)} (${b.r.s})</button>`).join(' and ')}${x.gaps.length?`. Adds ${esc(list(x.gaps))}, which your shelf lacks.`:'.'}</p><div class="tools"><button class="btn p" data-add="${esc(x.q.id)}">Add</button><button class="btn" data-open="${esc(x.q.id)}">Notes</button></div></div>`).join('')}</div>`:'';
+ const fams=['all','citrus','fresh','aromatic','floral','woody','warmspice','gourmand','amber','leather','oud'];
+ $('famPick').innerHTML=fams.map(k=>`<button data-fam="${k}" class="${k===fam?'on':''}">${k==='all'?'All':ACC[k][0]}</button>`).join('');
+ const L=DB.filter(p=>fam==='all'||profile(p).dom.slice(0,2).some(([k])=>k===fam)).sort((a,b)=>a.brand.localeCompare(b.brand)||a.name.localeCompare(b.name));
+ $('exploreList').innerHTML=L.map(p=>`<div class="pcard" data-open="${esc(p.id)}"><span class="ph">${pic(p,null,'e')}</span><b>${esc(p.name)}</b><span class="mute small">${esc(p.brand)} · ${AUDN[p.aud]}</span><span>${accChips(p,2)}</span>${owns(p.id)?'<span class="small" style="color:var(--ok);font-weight:600;margin-top:4px">In your collection</span>':''}</div>`).join('');
+}
+let _rq=0;
+function renderNow(){_rq=0;for(const f of [renderShelf,renderLayer,renderSeasons,renderExplore,renderLib,renderLoc,renderResults]){try{f()}catch(e){showErr(e)}}}
+function render(){if(_rq)return;_rq=requestAnimationFrame(renderNow)}
+function showErr(e){try{$('status').textContent='Something went wrong: '+String(e&&e.message||e).slice(0,140)}catch(_){}}
+addEventListener('error',e=>showErr(e.error||e.message));addEventListener('unhandledrejection',e=>showErr(e.reason));
+function route(){const v=(location.hash||'#shelf').slice(1);const ok=['shelf','layer','seasons','explore'].includes(v)?v:'shelf';
+ document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+ok));document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===ok))}
+document.querySelectorAll('nav a[data-v]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const h='#'+a.dataset.v;if(location.hash!==h)history.pushState(null,'',h);route();window.scrollTo({top:0,behavior:'smooth'});render()}));
+addEventListener('popstate',()=>{route();window.scrollTo({top:0,behavior:'smooth'});render()});
+addEventListener('hashchange',()=>{route();window.scrollTo({top:0,behavior:'smooth'});render()});
+
+/* ---------- Events ---------- */
+document.addEventListener('click',async e=>{
+ const t=e.target.closest('[data-open],[data-item],[data-add],[data-remove],[data-edit],[data-close],[data-duo],[data-base],[data-season],[data-tod],[data-fam],[data-custom],[data-world],[data-scan],[data-fclose],[data-addscan],[data-addai],[data-worldadd],[data-photo],[data-setphoto],[data-wx],[data-wxset],[data-clim],[data-prof],[data-gps],[data-npic],[data-bpic],[data-picsave],[data-picdel],[data-bulk],[data-bulkgo],[data-libclose],[data-jump],[data-wadd],[data-wview],[data-wretry]');if(!t)return;
+ const d=t.dataset;
+ if(d.open){if($('finder').open)$('finder').close();const it=items.find(i=>resolve(i)&&resolve(i).id===d.open);openDetail(it?resolve(it):BYID[d.open],it)}
+ else if(d.item){const it=items.find(i=>i.id===d.item);if(it)openDetail(resolve(it),it)}
+ else if(d.add){await addPid(d.add);if($('detail').open)$('detail').close();renderResults()}
+ else if(d.remove){const it=items.find(i=>i.id===d.remove);$('detail').close();await removeItem(d.remove);if(it)toast('Removed '+resolve(it).name)}
+ else if(d.edit){openEditor(items.find(i=>i.id===d.edit))}
+ else if(d.close!==undefined){$('detail').close()}
+ else if(d.jump){e.preventDefault();const el=$('detail').querySelector('.ppairs');if(el)el.scrollIntoView({behavior:'smooth'})}
+ else if(d.fclose!==undefined){$('finder').close()}
+ else if(d.duo){const [a,b]=d.duo.split('|');if($('detail').open)$('detail').close();location.hash='#layer';$('pa').value=a;$('pb').value=b;renderDuo();$('duoOut').scrollIntoView({behavior:'smooth',block:'start'})}
+ else if(d.base){layerBase=d.base;renderLayer()}
+  else if(d.tod){tod=d.tod;renderSeasons()}
+ else if(d.npic){const lab=(LIB_KEYS().find(([k])=>k===d.npic)||[0,d.npic])[1];pickPic('note',d.npic,lab)}
+ else if(d.bpic){const p=BYID[d.bpic];if(p)pickPic('bottle',p.id,p.name)}
+ else if(d.picsave){savePic()}
+ else if(d.bulk){$('bulkFile').click()}
+ else if(d.bulkgo){runBulk()}
+ else if(d.libclose!==undefined){$('libDlg').close()}
+ else if(d.picdel){delPic()}
+ else if(d.wx){getWeather(false)}
+ else if(d.gps){getWeather(true)}
+ else if(d.wxset){wxManual('How is the weather today?')}
+ else if(d.clim){const c=CLIM[d.clim];wx={city:prof&&prof.city||'Your area',temp:c[1],feels:c[1],hum:c[2],cond:c[0],manual:true,at:Date.now()};try{localStorage.setItem(WK,JSON.stringify(wx))}catch(e){}render()}
+ else if(d.prof){openProfile()}
+ else if(d.fam){fam=d.fam;renderExplore()}
+ else if(d.custom){if($('finder').open)$('finder').close();openEditor(null,$('q').value.trim());$('q').value=''}
+ else if(d.world){worldInline($('q').value.trim())}
+ else if(d.wretry){wCache.delete(norm($('q').value));worldInline($('q').value.trim())}
+ else if(d.wadd){const [k,i]=d.wadd.split('|');const h=(wCache.get(k)||[])[+i];if(h){await addCustomP(h,null);renderResults()}}
+ else if(d.wview){const [k,i]=d.wview.split('|');const h=(wCache.get(k)||[])[+i];if(h){$('results').innerHTML='';openDetail(cleanP(h),null)}}
+ else if(d.scan){$('scanFile').click()}
+ else if(d.addscan){await addPid(d.addscan,scanPhoto);$('finder').close()}
+ else if(d.addai){if(pendingAI)await addCustomP(pendingAI,scanPhoto);$('finder').close()}
+ else if(d.worldadd){const p=worldHits[+d.worldadd];if(p)await addCustomP(p,null);$('finder').close()}
+ else if(d.photo){photoTarget=d.photo;$('photoFile').click()}
+ else if(d.setphoto){const it=items.find(i=>i.id===d.setphoto);if(it){await saveItem({...it,photo:scanPhoto});toast('Photo saved')}$('finder').close()}
+});
+$('detail').addEventListener('click',e=>{if(e.target===$('detail'))$('detail').close()});
+['pa','pb'].forEach(i=>$(i).addEventListener('change',renderDuo));
+
+/* ---------- Boot ---------- */
+items=readLocal();try{prof=JSON.parse(localStorage.getItem(PK)||'null')}catch(e){prof=null}
+route();renderNow();acctLabel();
+setInterval(()=>{render();if(wx&&!wx.manual&&Date.now()-wx.at>36e5)getWeather(wx.via==='gps',true)},6e5);
+setTimeout(()=>{try{const c=JSON.parse(localStorage.getItem(WK)||'null');if(c&&!c.manual&&Date.now()-c.at>36e5)getWeather(c.via==='gps',true)}catch(e){}},3000);
+$('status').textContent='Saved on this device';
+(async()=>{try{
+ const C=window.claude;
+ if(!C||!C.use){if(!prof)openProfile();return}
+ const [db,user]=await Promise.all([C.use('db'),C.use('user')]);
+ if(user){try{isOwner=!!(await user.isOwner())}catch(e){}}
+ const uid=user?await user.id():null;
+ if(!db||!uid){$('status').textContent='Sign in to keep your shelf on every device · saved on this device for now';render();if(!prof)openProfile();return}
+ dbNS=db;
+ try{canEdit=!!(await user.canEdit())}catch(e){}
+ if(canEdit){try{assetsNS=await C.use('assets')}catch(e){assetsNS=null}}acctLabel();
+ const mapSnap=s=>{const o={};s.docs.forEach(d=>{const v=d.data();if(v&&typeof v.id==='string')o[d.id]={id:v.id,credit:typeof v.credit==='string'?v.credit.slice(0,160):''}});return o};
+ db.collection('notephotos').onSnapshot(s=>{notePh=mapSnap(s);render()},()=>{});
+ db.collection('bottlephotos').onSnapshot(s=>{botPh=mapSnap(s);render()},()=>{});
+ col=db.collection('data/users/'+uid);
+ const timer=setTimeout(()=>{if(!loaded)$('status').textContent="Can't reach your saved shelf yet"},10000);
+ col.onSnapshot(snap=>{
+  const fresh=!snap.metadata.fromCache;if(fresh){loaded=true;clearTimeout(timer)}
+  mode='cloud';
+  const pd=snap.docs.find(d=>d.id==='profile');
+  if(pd){const v=pd.data();if(v&&['female','male','none'].includes(v.gender)&&Number.isFinite(v.age))prof={gender:v.gender,age:v.age,suggest:['f','m','a'].includes(v.suggest)?v.suggest:'a',city:typeof v.city==='string'?v.city.slice(0,60):''}}
+  items=snap.docs.filter(d=>d.id!=='profile').map(d=>({...d.data(),id:d.id}));
+  $('status').textContent=loaded?'Your private collection · synced to your account':'Loading your shelf…';
+  acctLabel();render();
+  if(fresh&&!pd&&!$('prof').open&&!openProfile.done){openProfile.done=1;openProfile()}
+  const local=readLocal();
+  if(fresh&&local.length&&!items.length&&!$('moveBtn')){const b=document.createElement('button');b.id='moveBtn';b.className='btn p';b.textContent=`Move ${local.length} bottle${local.length>1?'s':''} saved on this device to your account`;b.onclick=async()=>{b.disabled=true;for(const it of local)await saveItem(it);try{localStorage.removeItem(LK)}catch(e){}b.remove()};$('shelf').prepend(b)}
+ },err=>{clearTimeout(timer);goLocal("Couldn't reach your saved shelf · saving on this device");if(!prof)openProfile()});
+}catch(e){showErr(e);goLocal("Couldn't reach your saved shelf · saving on this device")}})();
+
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<style id="accorda-editorial-refresh">
+:root{color-scheme:light;--bg:#f7f4f0;--card:#fffdfa;--ink:#292629;--mute:#827b7c;--line:#e8dfdc;--pet:#29272b;--pet2:#494148;--rose:#dba1ad;--rose2:#a85f70;--tint:#f2e9e7;--ok:#4b8268}
+:root[data-theme=dark]{color-scheme:dark;--bg:#171619;--card:#211f23;--ink:#f4eff0;--mute:#b4aab0;--line:#39343a;--pet:#262329;--pet2:#403841;--rose:#d99aaa;--rose2:#e6aebe;--tint:#302a31}
+body{font-size:15px;letter-spacing:.005em;background:var(--bg);padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}.view{scroll-margin-top:90px}.view.on{min-height:50vh}
+header{background:rgba(39,36,40,.97);backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,.12);padding-top:13px;padding-bottom:13px}
+header .top{min-height:52px}header h1{font-size:38px;letter-spacing:-.035em}header .sub{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#d3c4c8}
+.band{padding-left:max(6vw,18px);padding-right:max(6vw,18px)}.wrap{max-width:1320px}main{padding-top:36px}
+nav{background:rgba(255,253,250,.96);backdrop-filter:blur(18px);border-top:1px solid #e8dfdc} :root[data-theme=dark] nav{background:rgba(33,31,35,.96);border-color:var(--line)}
+nav a{font-size:12px;letter-spacing:.035em;padding-top:10px}nav a.on{color:var(--rose2)}
+.btn{border-radius:10px;min-height:44px}.btn.p{background:#dba1ad;border-color:#dba1ad;color:#34252a}.btn.d{background:#29272b}
+.vh{margin-bottom:26px}.vh h2{font-size:clamp(38px,5vw,54px);letter-spacing:-.025em}.lab{letter-spacing:.04em;text-transform:uppercase;font-size:12px}
+.discover-hero{display:grid;grid-template-columns:1.05fr .95fr;min-height:340px;background:#2b272b;color:#f8eff0;border-radius:5px;overflow:hidden;margin:0 0 34px;position:relative;isolation:isolate}
+.dh-copy{padding:clamp(28px,5vw,62px);display:flex;flex-direction:column;justify-content:center;position:relative;z-index:2}.eyebrow{font-size:10px;letter-spacing:.19em;font-weight:600;color:#c98c9b;margin:0 0 16px}.dh-copy h2{font-size:clamp(42px,6vw,72px);line-height:.91;letter-spacing:-.035em;color:#fff}.dh-copy h2 em{font-weight:500;color:#e1aab7}.dh-lede{max-width:390px;color:#d6cdd0;font-size:15px;line-height:1.7;margin:22px 0 30px}.dh-meta{display:flex;gap:20px;flex-wrap:wrap;font-size:9px;letter-spacing:.13em;color:#c6aeb5}.dh-visual{position:relative;min-height:300px;background:radial-gradient(ellipse at 55% 46%,#75616a 0,#453941 36%,#2b272b 72%);display:grid;place-items:center;overflow:hidden}.dh-visual:before{content:"";position:absolute;width:330px;height:330px;border:1px solid rgba(238,193,203,.22);border-radius:50%}.dh-visual img{position:relative;z-index:1;width:min(48%,220px);height:270px;object-fit:contain;filter:drop-shadow(0 25px 25px rgba(0,0,0,.4));mix-blend-mode:normal}.dh-orbit{position:absolute;border:1px solid rgba(238,193,203,.22);border-radius:50%;width:430px;height:180px;transform:rotate(-28deg)}.orbit-two{width:500px;height:235px;transform:rotate(28deg)}.dh-caption{position:absolute;bottom:20px;right:22px;font-size:9px;letter-spacing:.17em;color:#d4bfc5}.search-intro{display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:15px}.search-intro h3{font-size:30px}.search-intro .eyebrow{margin-bottom:4px}.search-intro p{margin:5px 0 0}.search-live{font-size:9px;letter-spacing:.14em;color:var(--mute);white-space:nowrap}.search-live i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#6a9c79;margin-right:7px;box-shadow:0 0 0 4px rgba(106,156,121,.12)}
+.srow{margin-bottom:8px}.srow input{min-height:62px;border-radius:8px;background:var(--card);border:1px solid var(--line);box-shadow:0 7px 28px -22px #49343a;font-size:16px}.scan{min-height:62px;border-radius:8px;background:#29272b}.quick-search{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:0 0 24px}.quick-search span{font-size:9px;letter-spacing:.14em;color:var(--mute);margin-right:5px}.quick-search button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 12px;font-size:10px;letter-spacing:.06em;color:var(--mute)}.quick-search button:hover{border-color:var(--rose2);color:var(--rose2)}
+#results{border-radius:8px}#results .world{background:var(--tint)}
+.shelfwrap{border-radius:5px;padding:30px 18px 12px}.bot b{font-size:20px}.bot .ph{padding-bottom:4px}.bot .ph.isph img{border-radius:4px}.bot .ph.iscat img{border-radius:4px}.tonight{border-radius:5px}.empty{border-radius:5px}
+.pair,.pcard,.rec,.pk,.sp,.wcol{border-radius:5px;box-shadow:none}.pcard{padding:14px}.pcard .ph{border-radius:3px}.pgrid{gap:12px}.pick button{border-radius:999px}.pick button.on{background:#393239;border-color:#393239}
+#detail{border-radius:5px;box-shadow:0 20px 90px rgba(0,0,0,.3)}.dh{background:#302b30}.dh .hero{border-radius:3px}.db{padding:24px clamp(16px,4vw,34px)}.tier h3{font-size:27px}.nt i{border-radius:3px;box-shadow:none}.nt i.ph{border-radius:3px}.sea div{border-radius:3px}.ar .bar{border-radius:2px}.ar .bar i{border-radius:2px}
+.pg{max-width:920px;margin:auto}.phead{gap:28px}.phead h2{font-size:clamp(34px,5vw,50px)}.pbrand{letter-spacing:.16em;text-transform:uppercase;font-size:11px}.sect{letter-spacing:.1em;text-transform:uppercase;font:600 11px Jost,sans-serif}.badge2{border-radius:2px;letter-spacing:.08em;text-transform:uppercase;font-size:10px}
+form input:not([type=radio]),form textarea,form select,.tools select{border-radius:6px}.opts label{border-radius:6px}.scanimg{border-radius:4px}
+@media(max-width:700px){.discover-hero{grid-template-columns:1fr}.dh-copy{padding:30px 24px 24px}.dh-copy h2{font-size:51px}.dh-visual{min-height:230px}.dh-visual img{height:205px}.dh-meta{gap:12px}.search-intro{align-items:start;flex-direction:column}.search-live{margin-top:-5px}.phead{gap:14px}}
+@media(min-width:1000px){body{padding-bottom:0}nav{position:sticky;top:77px;bottom:auto;justify-content:flex-start;padding:0 max(6vw,18px);border-top:0;border-bottom:1px solid var(--line);box-shadow:none}nav a{flex:0 0 130px;max-width:none;min-height:50px;padding:10px 8px;border-top:0;border-bottom:2px solid transparent}nav a.on{border-bottom-color:var(--rose);border-top-color:transparent}main{padding-top:34px}}
+</style>
+</body>
+</html>
