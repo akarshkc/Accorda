@@ -651,14 +651,28 @@ async function ourscent(action,params={}){
  finally{clearTimeout(timer)}
 }
 const arrFrom=j=>Array.isArray(j)?j:(j?.results||j?.items||j?.perfumes||j?.data||j?.notes||[]);
-const imgUrl=o=>{if(typeof o==='string'&&/^https:\/\//i.test(o))return o;if(!o||typeof o!=='object')return null;for(const k of ['w800','w400','url','original','src','image_url','thumbnail_url']){const v=o[k];if(typeof v==='string'&&/^https:\/\//i.test(v))return v;if(v&&typeof v==='object'){const z=imgUrl(v);if(z)return z}}return null};
-function matchPerfume(list,p){const n=norm(p.name),b=norm(p.brand||'');return list.map(x=>{const xn=norm(x.name||x.perfume_name||''),xb=norm(x.brand?.name||x.brand||x.house?.name||'');return {...x,_score:(xn===n?10:xn.includes(n)||n.includes(xn)?5:0)+(b&&xb===b?8:b&&xb.includes(b)?3:0)}}).sort((a,b)=>b._score-a._score)[0]}
+const imgUrl=o=>{if(typeof o==='string'&&/^https:\/\//i.test(o))return o;if(Array.isArray(o)){for(const v of o){const z=imgUrl(v);if(z)return z}return null}if(!o||typeof o!=='object')return null;for(const k of ['w800','w400','url','original','src','image_url','thumbnail_url']){const v=o[k];if(typeof v==='string'&&/^https:\/\//i.test(v))return v;if(v&&typeof v==='object'){const z=imgUrl(v);if(z)return z}}return null};
+const OS_CONC=/\b(eau de parfum|eau de toilette|eau de cologne|extrait de parfum|edp|edt|parfum|extrait|intense)\b/g;
+const osCore=s=>norm(s).replace(OS_CONC,' ').replace(/\s+/g,' ').trim();
+function matchPerfume(list,p){const b=norm(p.brand||''),n=norm(p.name),c=osCore(p.name);
+ return list.map(x=>{const xb=norm(x.brand?.name||x.brand||x.house?.name||'');let xn=norm(x.name||x.perfume_name||'');if(xb&&xn.endsWith(' '+xb))xn=xn.slice(0,-xb.length-1).trim();
+  const brandOk=!b||xb===b||xb.includes(b)||b.includes(xb);let s=brandOk?8:0;
+  if(xn===n)s+=20;else if(osCore(xn)===c&&c)s+=12;
+  const pc=norm(p.conc||''),xc=norm(x.concentration||'');if(pc&&xc&&(pc===xc||(pc==='parfum'&&/parfum|extrait/.test(xc))))s+=3;
+  return{...x,_score:s}}).sort((a,b)=>b._score-a._score)[0]}
+const OS_LS='accorda.osbottles.v2';let OS_STORE={};try{OS_STORE=JSON.parse(localStorage.getItem(OS_LS)||'{}')}catch(e){}
+const OS_TTL=864e5;
 async function loadOurScentBottle(p){
- if(!p||OURSCENT_CACHE.has(p.id)||OURSCENT_LOADING.has(p.id))return OURSCENT_CACHE.get(p?.id)||null;
- OURSCENT_LOADING.add(p.id);
- try{const q=(p.brand||'')+' '+p.name;const sr=await ourscent('search',{q});const match=matchPerfume(arrFrom(sr),p);const remoteId=match?.id||match?.perfume_id;if(!match||match._score<10||!remoteId)return null;
- const im=await ourscent('images',{id:remoteId});const u=imgUrl(im.images?.bottle||im.bottle||im.images||im);if(!u)return null;
- const result={image:u,cutout:imgUrl(im.images?.cutout||im.cutout),id:remoteId,source:'OurScent'};OURSCENT_CACHE.set(p.id,result);return result;
+ if(!p)return null;if(OURSCENT_CACHE.has(p.id))return OURSCENT_CACHE.get(p.id);
+ const st=OS_STORE[p.id];if(st&&Date.now()-st.at<OS_TTL){OURSCENT_CACHE.set(p.id,st.r);return st.r}
+ if(OURSCENT_LOADING.has(p.id))return null;OURSCENT_LOADING.add(p.id);
+ try{const sr=await ourscent('search',{q:(p.brand||'')+' '+p.name});const match=matchPerfume(arrFrom(sr),p);
+  let result=null;
+  if(match&&match._score>=20){let u=imgUrl(match.thumbnail_url||match.image||match.images);
+   if(!u&&match.id){const im=await ourscent('images',{id:match.id});u=imgUrl(im.images?.bottle||im.bottle||im.images)}
+   if(u)result={image:u,id:match.id,source:'OurScent'}}
+  OURSCENT_CACHE.set(p.id,result);OS_STORE[p.id]={at:Date.now(),r:result};try{localStorage.setItem(OS_LS,JSON.stringify(OS_STORE))}catch(e){}
+  return result;
  }catch(e){return null}finally{OURSCENT_LOADING.delete(p.id)}
 }
 async function loadOurScentNotes(){if(OURSCENT_CACHE.has('__notes'))return OURSCENT_CACHE.get('__notes');try{const j=await ourscent('notes');const map=new Map();for(const n of arrFrom(j)){const names=[n.name,n.name_en,n.label].filter(Boolean);const u=imgUrl(n.image||n.images||n.photo);for(const name of names)if(u)map.set(norm(name),{image:u,credit:n.image?.attribution||n.image?.credit||n.attribution||'OurScent licensed note photograph',source:'OurScent'});}OURSCENT_CACHE.set('__notes',map);return map}catch(e){return new Map()}}
