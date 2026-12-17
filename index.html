@@ -662,20 +662,27 @@ function matchPerfume(list,p){const b=norm(p.brand||''),n=norm(p.name),c=osCore(
   return{...x,_score:s}}).sort((a,b)=>b._score-a._score)[0]}
 const OS_LS='accorda.osbottles.v2';let OS_STORE={};try{OS_STORE=JSON.parse(localStorage.getItem(OS_LS)||'{}')}catch(e){}
 const OS_TTL=864e5;
-async function loadOurScentBottle(p){
+let OS_ACTIVE=0;const OS_Q=[];const osSlot=()=>new Promise(r=>{if(OS_ACTIVE<3){OS_ACTIVE++;r()}else OS_Q.push(r)});const osFree=()=>{const n=OS_Q.shift();if(n)n();else OS_ACTIVE--};
+async function loadOurScentBottle(p,tries=0){
  if(!p)return null;if(OURSCENT_CACHE.has(p.id))return OURSCENT_CACHE.get(p.id);
  const st=OS_STORE[p.id];if(st&&Date.now()-st.at<OS_TTL){OURSCENT_CACHE.set(p.id,st.r);return st.r}
  if(OURSCENT_LOADING.has(p.id))return null;OURSCENT_LOADING.add(p.id);
- try{const sr=await ourscent('search',{q:(p.brand||'')+' '+p.name});const match=matchPerfume(arrFrom(sr),p);
+ await osSlot();try{const sr=await ourscent('search',{q:(p.brand||'')+' '+p.name});const match=matchPerfume(arrFrom(sr),p);
   let result=null;
   if(match&&match._score>=20){let u=imgUrl(match.thumbnail_url||match.image||match.images);
    if(!u&&match.id){const im=await ourscent('images',{id:match.id});u=imgUrl(im.images?.bottle||im.bottle||im.images)}
    if(u)result={image:u,id:match.id,source:'OurScent'}}
   OURSCENT_CACHE.set(p.id,result);OS_STORE[p.id]={at:Date.now(),r:result};try{localStorage.setItem(OS_LS,JSON.stringify(OS_STORE))}catch(e){}
   return result;
- }catch(e){return null}finally{OURSCENT_LOADING.delete(p.id)}
+ }catch(e){if(tries<1){OURSCENT_LOADING.delete(p.id);osFree();await new Promise(r=>setTimeout(r,3000));return loadOurScentBottle(p,tries+1)}return null}finally{if(OURSCENT_LOADING.has(p.id)){OURSCENT_LOADING.delete(p.id);osFree()}}
 }
-async function loadOurScentNotes(){if(OURSCENT_CACHE.has('__notes'))return OURSCENT_CACHE.get('__notes');try{const j=await ourscent('notes');const map=new Map();for(const n of arrFrom(j)){const names=[n.name,n.name_en,n.label].filter(Boolean);const u=imgUrl(n.image||n.images||n.photo);for(const name of names)if(u)map.set(norm(name),{image:u,credit:n.image?.attribution||n.image?.credit||n.attribution||'OurScent licensed note photograph',source:'OurScent'});}OURSCENT_CACHE.set('__notes',map);return map}catch(e){return new Map()}}
+const NOTES_LS='accorda.osnotes.v1';let NOTE_DICT=null,NOTE_CURSOR=undefined,NOTE_PAGES=0,NOTE_FETCH=null;
+function noteDictFrom(j,map){for(const n of arrFrom(j)){const names=[n.name,n.name_en,n.name_fr,n.label,n.id&&String(n.id).replace(/-/g,' ')].filter(Boolean);const u=imgUrl(n.image||n.images||n.photo);if(!u)continue;const v={image:u,credit:n.image?.attribution||n.image?.credit||n.attribution||'OurScent licensed note photograph',source:'OurScent'};for(const name of names){const k=norm(name);if(k&&!map.has(k))map.set(k,v)}}}
+async function noteDict(){if(NOTE_DICT)return NOTE_DICT;try{const c=JSON.parse(localStorage.getItem(NOTES_LS)||'null');if(c&&Date.now()-c.at<864e5){NOTE_DICT=new Map(c.d);NOTE_CURSOR=c.cur;NOTE_PAGES=c.pages;return NOTE_DICT}}catch(e){}NOTE_DICT=new Map();return NOTE_DICT}
+async function morenotes(){if(NOTE_FETCH)return NOTE_FETCH;if(NOTE_CURSOR===null||NOTE_PAGES>=8)return false;
+ NOTE_FETCH=(async()=>{try{const j=await ourscent('notes',NOTE_CURSOR?{cursor:NOTE_CURSOR}:{});noteDictFrom(j,NOTE_DICT);NOTE_PAGES++;NOTE_CURSOR=j&&j.next_cursor?String(j.next_cursor):null;try{localStorage.setItem(NOTES_LS,JSON.stringify({at:Date.now(),d:[...NOTE_DICT],cur:NOTE_CURSOR,pages:NOTE_PAGES}))}catch(e){}return true}catch(e){return false}finally{NOTE_FETCH=null}})();return NOTE_FETCH}
+const noteFind=(d,key)=>{let p=d.get(key);if(p)return p;const sing=key.replace(/s$/,'');p=d.get(sing);if(p)return p;const alt=[...d.entries()].find(([k])=>k===key+'s'||(key.length>4&&(k.startsWith(key+' ')||key.endsWith(' '+k))));return alt?alt[1]:null};
+async function loadOurScentNotes(){return noteDict()}
 
 async function openversePhoto(query,kind='note'){
  const cacheKey=kind+'|'+norm(query);if(IMAGE_CACHE.has(cacheKey))return IMAGE_CACHE.get(cacheKey);
@@ -685,8 +692,14 @@ async function openversePhoto(query,kind='note'){
  const scored=(j.results||[]).map(x=>{const title=norm(x.title||''),tags=(x.tags||[]).map(t=>norm(t.name)).join(' '),text=title+' '+tags;let score=0;for(const w of words){if(title.includes(w))score+=4;else if(text.includes(w))score+=2}if(x.category==='photograph')score+=5;if(x.width>=1200&&x.height>=900)score+=4;else if(x.width>=800&&x.height>=600)score+=2;if(x.license==='cc0'||x.license==='pdm')score+=2;if(x.license==='by'||x.license==='by-sa')score+=1;if(/illustration|drawing|diagram|vector|clipart|icon|render|3d model|mockup|screenshot/i.test(x.title||''))score-=30;return{x,score}}).filter(z=>z.x.url&&z.score>=words.length*2+5).sort((a,b)=>b.score-a.score);
  const best=scored[0]?.x||null;const result=best?{image:best.url,title:best.title||query,credit:best.attribution||`${best.creator||'Unknown creator'} · ${String(best.license||'').toUpperCase()} ${best.license_version||''}`.trim(),license:best.license,source:best.foreign_landing_url||best.detail_url,creator:best.creator,quality:{width:best.width,height:best.height}}:null;IMAGE_CACHE.set(cacheKey,result);return result;
 }
-async function loadNotePhoto(n){const key=norm(n);if(NOTE_PHOTOS.has(key)||NOTE_LOADING.has(key))return;NOTE_LOADING.add(key);try{const dict=await loadOurScentNotes();let photo=dict.get(key);if(!photo){const alt=[...dict.entries()].find(([k])=>k.includes(key)||key.includes(k));if(alt)photo=alt[1]}if(photo){NOTE_PHOTOS.set(key,photo);document.querySelectorAll('.nt').forEach(el=>{if(norm(el.textContent)===key){const slot=el.querySelector('.note-photo');if(slot)slot.innerHTML=`<img src="${esc(photo.image)}" alt="${esc(n)} ingredient photograph" title="${esc(photo.credit||n)}" loading="lazy" onerror="this.remove();this.parentElement.textContent='Photo unavailable'">`}})}else{const photo2=await openversePhoto(n+' raw botanical ingredient photograph','note');if(photo2){NOTE_PHOTOS.set(key,photo2);document.querySelectorAll('.nt').forEach(el=>{if(norm(el.textContent)===key){const slot=el.querySelector('.note-photo');if(slot)slot.innerHTML=`<img src="${esc(photo2.image)}" alt="${esc(n)} ingredient photograph" title="${esc(photo2.credit||n)}" loading="lazy" onerror="this.remove();this.parentElement.textContent='Photo unavailable'">`}})}}}catch(e){}finally{NOTE_LOADING.delete(key);document.querySelectorAll('.photo-wait').forEach(el=>{if(/Finding photo/.test(el.textContent))el.textContent='Photo unavailable'})}}
-const noteTile=n=>{const key=norm(n),photo=NOTE_PHOTOS.get(key),k=noteKey(n);if(!photo)loadNotePhoto(n);return `<div class="nt"><i class="note-photo">${photo?`<img src="${esc(photo.image)}" alt="${esc(n)} real ingredient photograph" title="${esc(photo.credit||photo.title||n)}" loading="lazy">`:`<span class="photo-wait">${NOTE_LOADING.has(key)?'Finding photo':'Photo unavailable'}</span>`}</i>${esc(n)}</div>`};
+function setNoteSlots(key,html){document.querySelectorAll('.nt[data-nk="'+CSS.escape(key)+'"] .note-photo').forEach(s=>s.innerHTML=html)}
+async function loadNotePhoto(n){const key=norm(n);if(NOTE_PHOTOS.has(key)||NOTE_LOADING.has(key))return;NOTE_LOADING.add(key);let photo=null;
+ try{const d=await noteDict();photo=noteFind(d,key);while(!photo&&await morenotes())photo=noteFind(d,key);
+  if(!photo){try{photo=await openversePhoto(n+' raw botanical ingredient photograph','note')}catch(e){}}}catch(e){}
+ finally{NOTE_LOADING.delete(key)}
+ if(photo){NOTE_PHOTOS.set(key,photo);setNoteSlots(key,`<img src="${esc(photo.image)}" alt="${esc(n)} ingredient photograph" title="${esc(photo.credit||n)}" loading="lazy" onerror="this.parentElement.innerHTML='<span class=&quot;photo-wait&quot;>Photo unavailable</span>'">`)}
+ else{NOTE_PHOTOS.set(key,null);setNoteSlots(key,'<span class="photo-wait">Photo unavailable</span>')}}
+const noteTile=n=>{const key=norm(n),photo=NOTE_PHOTOS.get(key),k=noteKey(n);if(!NOTE_PHOTOS.has(key))loadNotePhoto(n);return `<div class="nt" data-nk="${esc(key)}"><i class="note-photo">${photo?`<img src="${esc(photo.image)}" alt="${esc(n)} real ingredient photograph" title="${esc(photo.credit||photo.title||n)}" loading="lazy">`:`<span class="photo-wait">${NOTE_PHOTOS.has(key)?'Photo unavailable':'Finding photo'}</span>`}</i>${esc(n)}</div>`};
 
 /* ---------- Studio bottle renders (original, generic shapes) ---------- */
 let _bid=0;

@@ -16,7 +16,9 @@ export default async (request) => {
     if (!/^[A-Za-z0-9._-]{2,180}$/.test(id)) return json({ error: 'invalid_id' }, 400);
     endpoint = `/perfumes/${encodeURIComponent(id)}/images`;
   } else if (action === 'notes') {
-    endpoint = '/notes';
+    const cursor = url.searchParams.get('cursor') || '';
+    if (cursor && !/^\d{1,6}$/.test(cursor)) return json({ error: 'invalid_cursor' }, 400);
+    endpoint = '/notes' + (cursor ? `?cursor=${cursor}` : '');
   } else {
     return json({ error: 'invalid_action' }, 400);
   }
