@@ -994,7 +994,7 @@ async function scanFiles(files) {
 }
 const scanFile = f => scanFiles([f]);
 // TEMP-TEST-HOOK
-if (/[?&]scantest=/.test(location.search)) setTimeout(async () => { const ids = new URLSearchParams(location.search).get('scantest').split(','); const fs = await Promise.all(ids.map(id => fetch('/api/_imgtest?id=' + encodeURIComponent(id)).then(r => r.blob()))); scanFiles(fs); }, 2500);
+if (/[?&]scantest=/.test(location.search)) setTimeout(async () => { const ids = new URLSearchParams(location.search).get('scantest').split(','); const fs = await Promise.all(ids.map(id => fetch(id.startsWith('t:') ? '/_t/' + id.slice(2) : '/api/_imgtest?u=' + encodeURIComponent(id)).then(r => r.blob()))); scanFiles(fs); }, 2500);
 async function addFound(f) {
   const h = f.cands[f.pick]; if (!h) return;
   const { p, ref } = hitP(h); const k = f.conc || concKey(p); const custom = k ? { conc: CONC[k].label } : null;

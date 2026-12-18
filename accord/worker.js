@@ -33,7 +33,7 @@ export default {
     if (url.pathname === '/api/ourscent') return onRequest({ request, env });
     if (url.pathname === '/api/label') return readLabel(request, env);
     // TEMP-TEST-HOOK
-    if (url.pathname === '/api/_imgtest') { const id = url.searchParams.get('id') || ''; if (!/^[\w.-]{2,120}$/.test(id)) return new Response('no', { status: 400 }); return fetch(`https://ourscent.online/perfume-images/${id}/images/img_1.jpg`); }
+    if (url.pathname === '/api/_imgtest') { const u = url.searchParams.get('u') || ''; if (!u.startsWith('https://upload.wikimedia.org/')) return new Response('no', { status: 400 }); return fetch(u, { headers: { 'User-Agent': 'AccordTest/1.0 (label reader test)' } }); }
     if (url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
     return secure(await env.ASSETS.fetch(request));
   }
