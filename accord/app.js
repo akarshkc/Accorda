@@ -521,10 +521,14 @@ function sheetPerfume(s) {
   const acc = (rec && rec.accords) || p.accords || P.dom.slice(0, 7).map(([k, x]) => ({ name: ACC[k][0], w: x / P.dom[0][1], c: ACC[k][1] }));
   h += `<div class="blk"><h3>Main accords</h3><div class="acc">${acc.map(a => `<div style="width:${Math.round(a.w * 100)}%;background:${a.c || ACC_COL(a.name)}">${esc(a.name)}</div>`).join('')}</div></div>`;
   const smx = Math.max(...P.seas, .01), dn = Math.max(P.day, 1 - P.day, .01);
-  const wear = [['Spring', SEASON_IC[0], P.seas[0] / smx], ['Summer', SEASON_IC[1], P.seas[1] / smx], ['Autumn', SEASON_IC[2], P.seas[2] / smx], ['Winter', SEASON_IC[3], P.seas[3] / smx], ['Day', DAY_IC, P.day / dn], ['Night', NIGHT_IC, (1 - P.day) / dn]];
+  const seasons = [['Spring', SEASON_IC[0], P.seas[0] / smx], ['Summer', SEASON_IC[1], P.seas[1] / smx], ['Autumn', SEASON_IC[2], P.seas[2] / smx], ['Winter', SEASON_IC[3], P.seas[3] / smx]];
+  const times = [['Day', DAY_IC, P.day / dn], ['Night', NIGHT_IC, (1 - P.day) / dn]];
   const [fw, fc, why] = fitWord(p);
-  h += `<div class="blk"><h3>When to wear</h3><div class="wear">${wear.map(([l, ic, x]) => `<div>${ic}<b>${l}</b><i style="--w:${Math.round(x * 100)}%"></i></div>`).join('')}</div>
-  <p class="nowline"><span class="tag ${fc}">${fw}</span> ${st.wx ? `In ${esc((st.prof.city || '').split(',')[0])} right now: ${esc(why)}.` : esc(why) + '.'}</p></div>`;
+  const wtile = ([l, ic, x]) => `<div class="${x >= .999 ? 'best' : ''}">${ic}<b>${l}</b><i style="--w:${Math.round(x * 100)}%"></i></div>`;
+  h += `<div class="blk"><h3>When to wear</h3>
+  <h4 class="wl">Weather &amp; season</h4><div class="wear w4">${seasons.map(wtile).join('')}</div>
+  <h4 class="wl">Time of day</h4><div class="wear w2">${times.map(wtile).join('')}</div>
+  <h4 class="wl">Right now${st.wx ? ' in ' + esc((st.prof.city || '').split(',')[0]) + ' · ' + st.wx.feels + '°' : ''}</h4><p class="nowline"><span class="tag ${fc}">${fw}</span> ${esc(why[0].toUpperCase() + why.slice(1))}.</p></div>`;
   const T = meta && (meta.top.length + meta.heart.length + meta.base.length) ? meta : { top: p.top.map(n => ({ name: n })), heart: p.heart.map(n => ({ name: n })), base: p.base.map(n => ({ name: n })) };
   const rid = p.osid || OSID[p.id] || (OS_MATCH.get(p.id) || {}).id;
   const waiting = !meta && rid && !REC_FAIL.has(rid);

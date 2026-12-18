@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>scan test</title><pre id="o">running…</pre>
+<script>
+(async () => {
+  const b = await (await fetch('label.jpg')).blob();
+  const t0 = performance.now();
+  const r = await fetch('/api/ourscent?action=identify', { method: 'POST', body: b, headers: { 'Content-Type': 'image/jpeg' } });
+  const j = await r.text();
+  document.getElementById('o').textContent = r.status + ' in ' + Math.round(performance.now() - t0) + ' ms\n' + j;
+})();
+</script>
