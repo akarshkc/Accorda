@@ -368,9 +368,10 @@ function aroundOthers(p, rec) {
   let x = .35 * r + .3 * P.heavy + .35 * Math.min(1, loud * 1.6) + Math.min(.12, all.filter(n => HEADY.test(n)).length * .04) + punch;
   const sl = rec && rec.perf && rec.perf.sillage && rec.perf.sillage.options && rec.perf.sillage.options[0];
   if (sl >= 1 && sl <= 4) x = x * .7 + .3 * ((sl - 1) / 3 * .9 + .1);
+  const oil = concKey(p) === 'oil';
   return x < .42 ? ['Gentle on others', '', 'Unlikely to bother people near you.']
-    : x < .58 ? ['Go light near others', 'ok', '1–2 sprays at work or in closed rooms.']
-    : ['May cause headaches', 'bad', 'Strong for people near you. One spray, or wear it in open air.'];
+    : x < .58 ? ['Go light near others', 'ok', oil ? 'One or two small dabs at work or in closed rooms.' : '1–2 sprays at work or in closed rooms.']
+    : ['May cause headaches', 'bad', oil ? 'Strong for people near you. One small dab, or wear it in open air.' : 'Strong for people near you. One spray, or wear it in open air.'];
 }
 const strengthOf = p => CONC[concKey(p) || 'edp'].rank / 5;
 
@@ -681,8 +682,12 @@ function viewLayer() {
 
 function layerStrength(a, b) {
   const A = lasting(a), B = lasting(b);
-  const [x, y, X, Y] = A.C.rank > B.C.rank || (A.C.rank === B.C.rank && A.hours >= B.hours) ? [a, b, A, B] : [b, a, B, A];
-  return `Strength: spray ${x.name} (${X.C.label}, ${X.sprays}) first, then ${y.name} (${Y.C.label}, ${Y.sprays}) over it. ${y.name} fades after about ${Y.hi} hours; ${x.name} carries the blend to about ${X.hi} hours.`;
+  // The longer-lasting one goes on first as the base. Your own skin test decides when you have one.
+  const first = A.mine || B.mine ? A.hours >= B.hours : A.C.rank > B.C.rank || (A.C.rank === B.C.rank && A.hours >= B.hours);
+  const [x, y, X, Y] = first ? [a, b, A, B] : [b, a, B, A];
+  const v = K => K.key === 'oil' ? 'apply' : 'spray', mine = K => K.mine ? ', your test' : '';
+  const end = X.hi >= Y.hi ? `${y.name} fades after about ${Y.hi} hours; ${x.name} carries the blend to about ${X.hi} hours.` : `${x.name} fades after about ${X.hi} hours; ${y.name} carries the blend to about ${Y.hi} hours.`;
+  return `Strength: ${v(X)} ${x.name} (${X.C.label}, ${X.sprays}${mine(X)}) first, then ${y.name} (${Y.C.label}, ${Y.sprays}${mine(Y)}) over it. ${end}`;
 }
 const MOOD = { citrus: 'Bright & citrusy', fresh: 'Fresh & clean', green: 'Green & crisp', aromatic: 'Barbershop fresh', fruity: 'Fruity', floral: 'Flowery', freshspice: 'Peppery & lively', powdery: 'Soft & powdery', musk: 'Clean & musky', woody: 'Bold & woody', earthy: 'Earthy & mossy', warmspice: 'Warm & spicy', leather: 'Leathery & rugged', gourmand: 'Sweet & cosy', amber: 'Warm amber glow', smoky: 'Smoky & dark', oud: 'Rich oud' };
 // What a partner adds to a perfume: the strongest accord it brings that the first one lacks.
@@ -788,7 +793,7 @@ async function loadBrand(b, more) {
 }
 function sheetHours(s) {
   const it = st.items.find(x => x.id === s.id); if (!it) return head('Not found'); const v = +(it.custom || {}).hours || '';
-  return head('How long did it last?', 'From spraying until you could no longer smell it on your skin.') + `<form data-form="hours" data-id="${esc(it.id)}"><label class="f"><span>${esc(it.name)}</span>
+  return head('How long did it last?', 'From putting it on until you could no longer smell it on your skin.') + `<form data-form="hours" data-id="${esc(it.id)}"><label class="f"><span>${esc(it.name)}</span>
   <div class="hrsin"><input class="in" name="hours" type="number" inputmode="decimal" min="0.5" max="48" step="0.5" value="${v}" placeholder="e.g. 8" required><b>hours</b></div></label>
   <button class="btn p full">Save</button>${v ? '<button type="button" class="btn full" data-act="clearhours" style="margin-top:10px">Clear my test</button>' : ''}</form>`;
 }
@@ -802,7 +807,7 @@ async function setItemHours(id, hours) {
 function sheetManual() {
   return head('Add by hand', 'Type the notes from the box or the brand\'s website.') + `<form data-form="manual">
   <label class="f"><span>Perfume name</span><input class="in" name="name" required maxlength="80" placeholder="e.g. Bleu de Chanel"></label>
-  <div class="row2"><label class="f"><span>Brand</span><input class="in" name="brand" maxlength="60"></label><label class="f"><span>Strength</span><select class="in" name="conc"><option>EDP</option><option>EDT</option><option>Parfum</option><option>Extrait</option><option>Cologne</option><option>Attar</option></select></label></div>
+  <div class="row2"><label class="f"><span>Brand</span><input class="in" name="brand" maxlength="60"></label><label class="f"><span>Strength</span><select class="in" name="conc"><option>EDP</option><option>EDT</option><option>Parfum</option><option>Extrait</option><option>Elixir</option><option>Cologne</option><option value="Attar">Attar / perfume oil</option></select></label></div>
   <label class="f"><span>Top notes</span><input class="in" name="top" placeholder="Bergamot, Pepper"></label>
   <label class="f"><span>Heart (middle) notes</span><input class="in" name="heart" placeholder="Lavender, Geranium"></label>
   <label class="f"><span>Base notes</span><input class="in" name="base" placeholder="Vetiver, Amber"></label>

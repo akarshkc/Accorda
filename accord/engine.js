@@ -160,7 +160,7 @@ function pair(a,b){
  clash.forEach(([f,pt,t])=>{if(f()){s+=pt;why.push(t)}});
  const raw=s;s=Math.round(Math.max(15,Math.min(96,s)));
  const [heavy,light]=A.heavy>=B.heavy?[a,b]:[b,a];
- const how=diff<.08?`Spray them side by side: ${heavy.name} on one wrist and the chest, ${light.name} on the other wrist and the neck.`:`Apply ${heavy.name} first (one spray on the chest or inner arms), let it dry for a minute, then ${light.name} on top at the neck${diff>.3?' (two sprays, so it isn\'t buried)':''}.`;
+ const how=diff<.08?`Spray them side by side: ${heavy.name} on one wrist and the chest, ${light.name} on the other wrist and the neck.`:`Apply ${heavy.name} first (${/attar|oil/i.test(heavy.conc||'')?'one dab':'one spray'} on the chest or inner arms), let it dry for a minute, then ${light.name} on top at the neck${diff>.3?' (two sprays, so it isn\'t buried)':''}.`;
  const verdict=s>=80?['Excellent match','#2f8f5b']:s>=66?['Good match','#5f9e47']:s>=52?['Worth a try','#d98b3a']:['Likely to clash','#c0392b'];
  return {s,raw,why,how,verdict,season:SNAME.map((_,i)=>(A.seas[i]+B.seas[i])/2)};
 }
