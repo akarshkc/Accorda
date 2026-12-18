@@ -976,7 +976,7 @@ async function matchBottle(b) {
 }
 async function scanOne(file) {
   const blob = await shrink(file);
-  const ai = await readLabelAI(blob).catch(() => null);
+  const ai = await readLabelAI(blob).catch(() => readLabelAI(blob)).catch(() => null); // one retry: the reader can be briefly busy
   if (ai && ai.length) {
     const found = (await Promise.all(ai.map(matchBottle))).filter(m => m.cands.length);
     if (found.length) return found;
@@ -1000,8 +1000,6 @@ async function scanFiles(files) {
   } catch (e) { openSheet({ kind: 'scan', state: 'err', msg: errMsg(e) }); }
 }
 const scanFile = f => scanFiles([f]);
-// TEMP-TEST-HOOK
-if (/[?&]scantest=/.test(location.search)) setTimeout(async () => { const ids = new URLSearchParams(location.search).get('scantest').split(','); const fs = await Promise.all(ids.map(id => fetch(id.startsWith('t:') ? '/_t/' + id.slice(2) : '/api/_imgtest?u=' + encodeURIComponent(id)).then(r => r.blob()))); scanFiles(fs); }, 2500);
 async function addFound(f) {
   const h = f.cands[f.pick]; if (!h) return;
   const { p, ref } = hitP(h); const k = f.conc || concKey(p); const custom = k ? { conc: CONC[k].label } : null;

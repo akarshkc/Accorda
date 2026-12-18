@@ -9,8 +9,11 @@ export async function onRequest({ request, env }) {
 
   const url = new URL(request.url);
   // Only answer the app's own pages, so other sites can't spend your credits.
+  // Requests that don't come from the app's own pages are refused (no origin = not the app).
   const from = request.headers.get('Origin') || request.headers.get('Referer') || '';
-  if (from && new URL(from).host !== url.host) return json({ error: 'forbidden' }, 403);
+  let fromHost = ''; try { fromHost = new URL(from).host; } catch (e) {}
+  const site = request.headers.get('Sec-Fetch-Site');
+  if (fromHost !== url.host || (site && site !== 'same-origin')) return json({ error: 'forbidden' }, 403);
 
   const action = url.searchParams.get('action');
   const id = url.searchParams.get('id') || '';

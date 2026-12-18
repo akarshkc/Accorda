@@ -14,8 +14,9 @@ const CONCS = ['Eau Fraiche', 'Cologne', 'EDT', 'EDP', 'Parfum', 'Extrait', 'Eli
 
 export async function readLabel(request, env) {
   const url = new URL(request.url);
-  const from = request.headers.get('Origin') || '';
-  if (!from || new URL(from).host !== url.host) return json({ error: 'forbidden' }, 403); // only the app's own pages
+  const from = request.headers.get('Origin') || ''; let fromHost = ''; try { fromHost = new URL(from).host; } catch (e) {}
+  const site = request.headers.get('Sec-Fetch-Site');
+  if (fromHost !== url.host || (site && site !== 'same-origin')) return json({ error: 'forbidden' }, 403); // only the app's own pages
   if (request.method !== 'POST') return json({ error: 'post_only' }, 405);
   if (!env.AI) return json({ error: 'reader_off' }, 503);
   const type = request.headers.get('Content-Type') || '';
