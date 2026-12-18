@@ -742,7 +742,7 @@ function wearSteps(a, b, C) {
   const T = thirdFor(a, b, C);
   const lasts = Math.max(m[0].L.hi, m[1].L.hi);
   const step = (z, i, where) => `<li><span class="sn">${i}</span><div><b>${esc(z.p.name)}</b><span>${z.n} ${z.unit} · ${where}</span></div></li>`;
-  let html = `<div class="how wear2"><p class="hh">How to wear</p><ol class="steps">${step(m[0], 1, oil(m[0]) ? 'chest or inner arms' : 'chest or inner arms')}${step(m[1], 2, 'neck or wrists, once the first has dried')}`;
+  let html = `<div class="how wear2"><p class="hh">How to wear</p><ol class="wsteps">${step(m[0], 1, oil(m[0]) ? 'chest or inner arms' : 'chest or inner arms')}${step(m[1], 2, 'neck or wrists, once the first has dried')}`;
   if (T) { const t = blendAmounts([x, y, T.x.p])[2]; html += step({ ...t, n: 1, unit: t.L.key === 'oil' ? 'dab' : 'spray' }, 3, 'wrists, last'); }
   html += `</ol><p class="hn">Not on the same spot. Lasts about ${lasts} hours${m.some(z => z.L.heat) ? ' in today’s heat' : ''}.</p>`;
   if (T) html += `<p class="hn">${esc(T.x.p.name)} adds ${esc(T.adds)} neither has.</p>`;
