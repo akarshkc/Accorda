@@ -359,8 +359,8 @@ const strengthOf = p => CONC[concKey(p) || 'edp'].rank / 5;
 const OCC = {
   every: { label: 'Everyday', want: {}, avoid: {}, quiet: 0 },
   office: { label: 'Office', for: 'the office', want: { fresh: .35, citrus: .3, aromatic: .3, musk: .3, powdery: .2, green: .2, woody: .1 }, avoid: { oud: .4, gourmand: .3, smoky: .35, leather: .25, amber: .15 }, quiet: 1, cap: 3 },
-  wedding: { label: 'Wedding', for: 'a wedding', want: { floral: .3, amber: .3, oud: .3, warmspice: .25, woody: .15, gourmand: .1 }, avoid: { citrus: .1 }, quiet: 0, bold: 1 },
-  date: { label: 'Date', for: 'a date', want: { gourmand: .3, amber: .3, musk: .3, floral: .2, warmspice: .2, leather: .15 }, avoid: { green: .2, aromatic: .1 }, quiet: 0, bold: 1 },
+  wedding: { label: 'Wedding', for: 'a wedding', want: { floral: .3, amber: .3, oud: .3, warmspice: .25, woody: .15, gourmand: .1 }, avoid: { citrus: .1 }, quiet: 0, bold: 1, evening: 1 },
+  date: { label: 'Date', for: 'a date', want: { gourmand: .3, amber: .3, musk: .3, floral: .2, warmspice: .2, leather: .15 }, avoid: { green: .2, aromatic: .1 }, quiet: 0, bold: 1, evening: 1 },
   temple: { label: 'Temple', for: 'the temple', want: { woody: .3, floral: .25, earthy: .2, musk: .2, smoky: .15 }, avoid: { gourmand: .3, leather: .35, fruity: .15 }, quiet: 1, cap: 3 },
   gym: { label: 'Gym', for: 'the gym', want: { fresh: .45, citrus: .4, green: .25 }, avoid: { gourmand: .4, amber: .35, oud: .45, leather: .35, warmspice: .25 }, quiet: 2, cap: 2 }
 };
@@ -369,7 +369,7 @@ st.occ = LS.get('accord.occ', 'every'); if (!OCC[st.occ]) st.occ = 'every';
 st.place = LS.get('accord.place', 'out');
 // In an air-conditioned room the weather outside matters little, and a strong scent carries further.
 const withWx = (wx, fn) => { const o = st.wx; st.wx = wx; try { return fn(); } finally { st.wx = o; } };
-const placeWx = () => st.place === 'ac' && st.wx ? { ...st.wx, feels: 23, temp: 23, hum: 50 } : st.wx;
+const placeWx = () => { let w = st.place === 'ac' && st.wx ? { ...st.wx, feels: 23, temp: 23, hum: 50 } : st.wx; if (w && OCC[st.occ] && OCC[st.occ].evening && st.place !== 'ac') w = { ...w, day: false, feels: w.feels - 3 }; return w; }; // weddings and dates are mostly evenings
 function occFit(p) {
   const O = OCC[st.occ]; if (st.occ === 'every') return 0;
   const P = profile(p); let f = 0;
@@ -379,7 +379,7 @@ function occFit(p) {
   if (O.cap != null && r > O.cap) f -= .08 * (r - O.cap);
   if (O.quiet) f -= .12 * O.quiet * Math.max(0, P.heavy - .55);
   if (O.bold) f += .1 * Math.max(0, P.heavy - .4);
-  return f * 1.6;
+  return f * 2.6;
 }
 function sprayFor(p, heat) {
   const k = concKey(p) || 'edp'; const r = CONC[k].rank;
@@ -441,7 +441,7 @@ function tripPlan(fc) {
     const D = score(dayWx), N = score(nightWx);
     const picks = []; const take = (arr, role, wx) => { const c = arr.find(a => !picks.some(p => p.x.it.id === a.x.it.id)); if (c) picks.push({ ...c, role, spray: withWx(wx, () => sprayFor(c.x.p, wx.feels >= 28)), wx }); };
     take(D, 'For the days', dayWx); take(N, 'For the evenings', nightWx);
-    if (fc.n >= 3) { const both = ready.map(x => ({ x, f: withWx(dayWx, () => fitNow(x.p)) + withWx(nightWx, () => fitNow(x.p)) })).sort((a, b) => b.f - a.f); take(both, 'Works any time', dayWx); }
+    if (fc.n >= 3) { const both = ready.map(x => ({ x, f: Math.min(withWx(dayWx, () => fitNow(x.p)), withWx(nightWx, () => fitNow(x.p))) })).filter(a => a.f >= .45).sort((a, b) => b.f - a.f); take(both, 'Works any time', dayWx); }
     return picks.map(c => { const P = profile(c.x.p); return { ...c, why: P.dom.slice(0, 2).map(([a]) => ACC[a][0].toLowerCase()).join(' and ') }; });
   } finally { st.occ = occ; st.place = place; }
 }
