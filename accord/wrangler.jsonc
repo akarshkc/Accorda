@@ -3,6 +3,8 @@
   "name": "accord",
   "main": "worker.js",
   "compatibility_date": "2025-06-01",
+  // Workers AI reads perfume labels in photos (/api/label)
+  "ai": { "binding": "AI" },
   "assets": {
     "directory": ".",
     "binding": "ASSETS",

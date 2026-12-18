@@ -108,6 +108,9 @@ section.view{padding-top:8px;animation:fade .35s ease}
 .hrsin{display:flex;align-items:center;gap:10px}.hrsin .in{flex:1}.hrsin b{font-weight:600;color:var(--ink2)}
 .themebtn{width:44px;height:44px}.themebtn svg{width:20px;height:20px}
 .chipbtn span{max-width:28vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.found{align-items:center}.found .mini{flex:none;border:1px solid var(--line);background:none;color:var(--ink2);border-radius:999px;padding:8px 12px;font-size:13.5px}
+.foundq{padding:14px 0;border-bottom:1px solid var(--line)}.foundq>p{margin:0 0 8px;font-size:14.5px}
+.pickr{width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:16px;color:var(--ink)}.pickr.on{border-color:var(--accent)}
 .tag.no{background:color-mix(in srgb,var(--mute) 14%,transparent);color:var(--mute)}
 
 /* bottle mount */
@@ -310,7 +313,7 @@ select.in{appearance:none;-webkit-appearance:none;background-image:linear-gradie
 <body>
 <div id="app"><div class="boot"><div class="spin"></div></div></div>
 <input id="camFile" type="file" accept="image/*" capture="environment" hidden>
-<input id="picFile" type="file" accept="image/*" hidden>
+<input id="picFile" type="file" accept="image/*" multiple hidden>
 <script src="config.js"></script>
 <script src="engine.js"></script>
 <script src="osid.js"></script>

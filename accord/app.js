@@ -251,9 +251,14 @@ const hasNotes = p => p.top.length + p.heart.length + p.base.length > 0;
 /* ---------- bottle photos ---------- */
 const IMG = new Map(); // perfume id -> url or null
 const ph = p => `<span class="ph"><svg viewBox="0 0 40 56" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="7" y="18" width="26" height="34" rx="6"/><path d="M16 18v-5h8v5M14 6h12v7H14z"/></svg><small>${esc((p.brand || '').slice(0, 22))}</small></span>`;
-const imgTag = (u, p) => `<img src="${esc(u)}" alt="${esc(p.name)} bottle" decoding="async" referrerpolicy="no-referrer" onerror="window.__accImgFail&&window.__accImgFail(this)">`;
+const imgTag = (u, p) => `<img src="${esc(u)}" alt="${esc(p.name)} bottle" decoding="async" referrerpolicy="no-referrer" data-fail="bottle">`;
 function mount(p, cls = '') { REG.set(p.id, p); const u = p.img || IMG.get(p.id) || osThumb(p.osid || OSID[p.id]); return `<div class="mount ${cls}" data-mount="${esc(p.id)}">${u ? imgTag(u, p) : ph(p)}</div>`; }
 const IMG_TRY = new Map();
+document.addEventListener('error', e => { // a photo that fails to load (no inline handlers, see the security policy)
+  const el = e.target; if (!el || el.tagName !== 'IMG' || !el.dataset.fail) return;
+  if (el.dataset.fail === 'note') return el.replaceWith(Object.assign(document.createElement('span'), { textContent: el.alt[0] || '' }));
+  window.__accImgFail(el);
+}, true);
 window.__accImgFail = el => { const m = el.closest('.mount[data-mount]'); const p = m && REG.get(m.dataset.mount); if (!p) { el.remove(); return; }
   const bad = el.getAttribute('src'); m.innerHTML = ph(p); IMG.set(p.id, null);
   // the direct photo link didn't work: ask OurScent for this perfume's photos once
@@ -762,7 +767,7 @@ function sheetPerfume(s) {
   const T = meta && (meta.top.length + meta.heart.length + meta.base.length) ? meta : { top: p.top.map(n => ({ name: n })), heart: p.heart.map(n => ({ name: n })), base: p.base.map(n => ({ name: n })) };
   const rid = p.osid || OSID[p.id] || (OS_MATCH.get(p.id) || {}).id;
   const waiting = !meta && rid && !REC_FAIL.has(rid);
-  const tile = n => `<div class="nt" title="${esc(n.credit || n.name)}"><div class="ni">${n.img ? `<img src="${esc(n.img)}" alt="${esc(n.name)}" decoding="async" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:this.alt[0]||''}))">` : waiting ? '<i class="shim"></i>' : `<span>${esc(n.name[0] || '')}</span>`}</div>${esc(n.name)}</div>`;
+  const tile = n => `<div class="nt" title="${esc(n.credit || n.name)}"><div class="ni">${n.img ? `<img src="${esc(n.img)}" alt="${esc(n.name)}" decoding="async" referrerpolicy="no-referrer" data-fail="note">` : waiting ? '<i class="shim"></i>' : `<span>${esc(n.name[0] || '')}</span>`}</div>${esc(n.name)}</div>`;
   const tiers = [['Top notes', `first ${L.topMin} minutes`, T.top], ['Heart (middle) notes', `${L.topMin} minutes to ${fmtH(L.heartEnd)}`, T.heart], ['Base notes', `${fmtH(L.heartEnd)} to about ${L.hi} hours`, T.base]].filter(x => x[2].length);
   const creds = [...new Set([...T.top, ...T.heart, ...T.base].filter(n => n.img && n.credit).map(n => n.name + ': ' + n.credit))];
   h += `<div class="blk"><h3>Notes</h3>${tiers.map(([t, w, a]) => `<div class="tier"><h4>${t}<small>${w}</small></h4><div class="notes">${a.map(tile).join('')}</div></div>`).join('')}
@@ -816,14 +821,27 @@ function sheetManual() {
 function sheetScanPick() {
   return head('Scan a bottle', 'Accord reads the label and finds the studio photo for you.') + `<div class="menu">
   <button data-act="cam"><span class="ico">${I.camera}</span><span>Take a photo<small>Point the camera at the bottle or box</small></span></button>
-  <button data-act="pick"><span class="ico">${I.photo}</span><span>Choose from Photos<small>Use a picture you already have</small></span></button></div>`;
+  <button data-act="pick"><span class="ico">${I.photo}</span><span>Choose from Photos<small>Pick one or several pictures</small></span></button></div>`;
 }
 function sheetScan(s) {
-  if (s.state === 'busy') return head('Reading the bottle…') + `<div class="r" style="padding:0"><span class="spin"></span><span class="mute">Matching it against perfumes worldwide.</span></div>`;
-  if (s.state === 'err') return head('Couldn\'t read that photo') + `<p class="mute">${esc(s.msg || 'Try again with the label facing the camera in good light.')}</p><div class="acts"><button class="btn p" data-act="scan">${I.camera} Try another photo</button><button class="btn" data-act="add-search">Search instead</button></div>`;
-  const C = s.cands || [];
-  return head('Is it one of these?', 'Tap the one that matches your bottle.') + `<div class="rows">${C.map(c => { const { p, ref } = hitP(c); return rowFor(p, ref, [p.brand, c.via === 'label' ? 'Matches the label' : c.score ? Math.round(c.score * 100) + '% match' : ''].filter(Boolean).join(' · ')); }).join('')}</div>
-  <div class="acts"><button class="btn" data-act="scan">${I.camera} Try another photo</button><button class="btn" data-act="add-search">Search instead</button></div>`;
+  if (s.state === 'busy') return head(s.n > 1 ? `Reading ${s.n} photos…` : 'Reading the bottle…') + `<div class="r" style="padding:0"><span class="spin"></span><span class="mute">${s.n > 1 ? `${s.done} of ${s.n} done. ` : ''}Reading the label and finding the studio photo.</span></div>`;
+  if (s.state === 'err') return head('Couldn\'t read that photo') + `<p class="mute">${esc(s.msg || 'Try again with the label facing the camera in good light.')}</p><div class="acts"><button class="btn p" data-act="scan">${I.camera} Try again</button><button class="btn" data-act="add-search">Search instead</button></div>`;
+  const F = s.found || [];
+  const isOwned = h => { const { p } = hitP(h); return !!owned(p.osid ? { pid: p.osid, src: 'os', name: p.name, brand: p.brand } : { pid: p.id, src: 'db', name: p.name, brand: p.brand }); };
+  const ready = F.filter(f => f.pick >= 0 && !isOwned(f.cands[f.pick]));
+  const one = (f, i) => {
+    const L = f.label, said = L ? [L.conc, L.ml ? L.ml + ' ml' : ''].filter(Boolean).join(' · ') : '';
+    if (f.pick >= 0 && !f.open) {
+      const h = f.cands[f.pick], { p, ref } = hitP(h), own = isOwned(h);
+      return `<div class="r found">${mount(p)}<span class="txt"><b>${esc(p.name)}</b><span>${esc([p.brand, said || (f.conc ? CONC[f.conc].label : '')].filter(Boolean).join(' · '))}</span></span>${own ? '<span class="owned">Owned</span>' : `<button class="mini" data-scanopen="${i}">Not this?</button>`}</div>`;
+    }
+    const ask = L ? `Label says “${esc([L.brand, L.name].filter(Boolean).join(' '))}”${said ? ' · ' + esc(said) : ''}. Which one is it?` : 'Which one is it?';
+    return `<div class="foundq"><p class="mute">${ask}</p>${f.cands.map((h, j) => { const { p } = hitP(h); return `<button class="r pickr${j === f.pick ? ' on' : ''}" data-scanpick="${i}|${j}">${mount(p)}<span class="txt"><b>${esc(p.name)}</b><span>${esc([p.brand, h.conc].filter(Boolean).join(' · '))}</span></span></button>`; }).join('')}</div>`;
+  };
+  const n = ready.length;
+  return head(F.length > 1 ? `Found ${F.length} bottles` : 'Found it', F.some(f => f.pick < 0) ? 'Check the ones marked, then add.' : 'Read from the label.') + `<div class="rows">${F.map(one).join('')}</div>
+  ${s.missed ? `<p class="mute" style="margin-top:12px">${s.missed} photo${s.missed > 1 ? 's' : ''} couldn't be read. Try ${s.missed > 1 ? 'them' : 'it'} again with the label facing the camera.</p>` : ''}
+  <div class="acts">${n ? `<button class="btn p" data-act="addfound">${I.plus} ${n > 1 ? `Add all ${n}` : 'Add to collection'}</button>` : ''}<button class="btn" data-act="scan">${I.camera} More photos</button></div>`;
 }
 function sheetPick(s) {
   const C = col().filter(x => hasNotes(x.p));
@@ -920,17 +938,68 @@ async function labelHits(blob) {
   }
   const seen = new Set(); return best.filter(h => !seen.has(h.id) && seen.add(h.id)).slice(0, 3);
 }
-async function scanFile(file) {
-  openSheet({ kind: 'scan', state: 'busy' });
+// Reads the printed label with the AI reader on Accord's own server (brand, name, EDP/EDT/Elixir…, ml).
+async function readLabelAI(blob) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
   try {
-    const blob = await shrink(file);
-    const [vis, lab] = await Promise.allSettled([os('identify', {}, blob, 'image/jpeg'), Promise.race([labelHits(blob), nap(11000).then(() => [])])]);
-    const fromLabel = lab.status === 'fulfilled' ? lab.value : [];
-    const fromLook = vis.status === 'fulfilled' ? arrFrom(vis.value).map(c => hitFrom({ ...c, id: c.perfume_id || c.id })).filter(c => c.id && c.name) : [];
-    const seen = new Set(); const cands = [...fromLabel, ...fromLook].filter(c => !seen.has(c.id) && seen.add(c.id)).slice(0, 5);
-    if (!cands.length) { if (vis.status === 'rejected' && vis.reason && vis.reason.code) throw vis.reason; throw new Error('No perfume matched this photo. Try again with the label facing the camera.'); }
-    openSheet({ kind: 'scan', cands });
-  } catch (e) { openSheet({ kind: 'scan', state: 'err', msg: e.code ? 'Bottle scanning isn\'t available right now. Search by name instead.' : errMsg(e) }); }
+    const r = await fetch(new URL('/api/label', location.href), { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob, signal: ctl.signal });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error('reader'), { code: j.error || r.status });
+    return (j.bottles || []).filter(b => b.name);
+  } finally { clearTimeout(t); }
+}
+const VARIANT = new Set('intense elixir extreme absolu absolute noir sport fraiche parfum toilette cologne extrait edp edt night blue black gold oud private reserve limited edition'.split(' '));
+async function matchBottle(b) {
+  const lab = norm(b.name), want = b.conc ? concKey({ conc: b.conc }) : null;
+  const L = lab.split(' ').filter(x => x.length > 1 && !GENERIC.has(x)), B = norm(b.brand);
+  const score = h => {
+    const hn = norm(h.name).split(' ').filter(x => x.length > 1 && !GENERIC.has(x)), hb = norm(h.brand);
+    const got = L.filter(x => hn.includes(x)).length;
+    const extra = hn.filter(x => !L.includes(x) && !B.includes(x));
+    let v = got / Math.max(L.length, 1) * 3 - extra.length * .5 - extra.filter(x => VARIANT.has(x)).length * .6; // "Sauvage" is not "Sauvage Elixir"
+    if (B && hb && (hb === B || hb.includes(B) || B.includes(hb))) v += 2; else if (B) v -= 1;
+    const hk = concKey({ conc: h.conc, name: h.name }); if (want && hk) v += hk === want ? 1 : -.7;
+    return v;
+  };
+  const qs = [[b.brand, b.name].filter(Boolean).join(' '), b.name].filter((q, i, a) => q.length > 1 && a.indexOf(q) === i);
+  let hits = [];
+  for (const q of qs) { hits = await osSearch(q).catch(() => []); if (hits.length) break; }
+  const ranked = hits.map(h => ({ ...h, via: 'label', ls: score(h) })).sort((x, y) => y.ls - x.ls).slice(0, 4);
+  const sure = ranked.length > 0 && ranked[0].ls >= 4 && (!ranked[1] || ranked[0].ls - ranked[1].ls >= .6);
+  return { label: b, cands: ranked, pick: sure ? 0 : -1, conc: want };
+}
+async function scanOne(file) {
+  const blob = await shrink(file);
+  const ai = await readLabelAI(blob).catch(() => null);
+  if (ai && ai.length) {
+    const found = (await Promise.all(ai.map(matchBottle))).filter(m => m.cands.length);
+    if (found.length) return found;
+  }
+  // Fallbacks when the label can't be read: the words read on the phone, then the bottle's shape.
+  const lab = await Promise.race([labelHits(blob), nap(11000).then(() => [])]).catch(() => []);
+  let cands = lab;
+  if (!cands.length) { const vis = await os('identify', {}, blob, 'image/jpeg').catch(() => null); cands = vis ? arrFrom(vis).map(c => hitFrom({ ...c, id: c.perfume_id || c.id })).filter(c => c.id && c.name).slice(0, 4) : []; }
+  return cands.length ? [{ label: null, cands, pick: -1, conc: null }] : [];
+}
+async function scanFiles(files) {
+  files = [...files].slice(0, 10);
+  const s = { kind: 'scan', state: 'busy', n: files.length, done: 0 }; openSheet(s);
+  try {
+    const out = new Array(files.length); let next = 0;
+    await Promise.all([0, 1].map(async () => { while (next < files.length) { const i = next++; out[i] = await scanOne(files[i]).catch(() => []); s.done++; if (st.sheet === s) renderSheet(); } }));
+    if (st.sheet !== s) return; // closed while reading
+    const found = out.flat(); const missed = out.filter(x => !x.length).length;
+    if (!found.length) throw new Error(files.length > 1 ? 'No perfume matched these photos. Try photos with the label facing the camera.' : 'No perfume matched this photo. Try again with the label facing the camera.');
+    openSheet({ kind: 'scan', found, missed });
+  } catch (e) { openSheet({ kind: 'scan', state: 'err', msg: errMsg(e) }); }
+}
+const scanFile = f => scanFiles([f]);
+// TEMP-TEST-HOOK
+if (/[?&]scantest=/.test(location.search)) setTimeout(async () => { const ids = new URLSearchParams(location.search).get('scantest').split(','); const fs = await Promise.all(ids.map(id => fetch('/api/_imgtest?id=' + encodeURIComponent(id)).then(r => r.blob()))); scanFiles(fs); }, 2500);
+async function addFound(f) {
+  const h = f.cands[f.pick]; if (!h) return;
+  const { p, ref } = hitP(h); const k = f.conc || concKey(p); const custom = k ? { conc: CONC[k].label } : null;
+  if (ref.startsWith('db:')) await addItem({ src: 'db', pid: p.id, name: p.name, brand: p.brand, custom });
+  else await addItem({ src: 'os', pid: p.osid, name: p.name, brand: p.brand, custom });
 }
 
 /* ---------- adding from a reference ---------- */
@@ -993,6 +1062,8 @@ document.addEventListener('click', e => guard(async () => {
   if (d.tripplace) { const s2 = st.sheet, r = s2.res[+d.tripplace]; s2.place = { name: r.name, sub: [r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude }; return runTrip(); }
   if (d.conc && st.sheet && st.sheet.kind === 'perfume') { const R = resolveRef(st.sheet.ref); if (R && R.it) return setItemConc(R.it.id, d.conc); st.sheet.conc = d.conc; return renderSheet(); }
   if (d.hours) return openSheet({ kind: 'hours', id: d.hours, back: st.sheet });
+  if (d.scanopen !== undefined && st.sheet && st.sheet.found) { st.sheet.found[+d.scanopen].open = true; return renderSheet(); }
+  if (d.scanpick && st.sheet && st.sheet.found) { const [i, j] = d.scanpick.split('|').map(Number); const f = st.sheet.found[i]; f.pick = j; f.open = false; return renderSheet(); }
   if (d.remove) { const it = st.items.find(x => x.id === d.remove); return openSheet({ kind: 'remove', id: d.remove, name: it ? it.name : 'this perfume', back: st.sheet }); }
   if (d.confirmremove) { closeSheet(); return removeItem(d.confirmremove); }
   if (d.fam) { st.fam = d.fam; return renderResults(); }
@@ -1011,6 +1082,11 @@ document.addEventListener('click', e => guard(async () => {
     case 'tripchange': st.sheet.place = null; st.sheet.plan = null; st.sheet.fc = null; return renderSheet();
     case 'cam': warmReader(); return $('#camFile').click();
     case 'pick': warmReader(); return $('#picFile').click();
+    case 'addfound': {
+      t.disabled = true; const s2 = st.sheet; let n = 0;
+      for (const f of s2.found) if (f.pick >= 0) { const before = st.items.length; await addFound(f); if (st.items.length > before) n++; }
+      closeSheet(); render(); return toast(n ? `${n} perfume${n > 1 ? 's' : ''} added to your collection` : 'Already in your collection');
+    }
     case 'brandmore': { const b = BRAND_FIND.get(norm(expandQ(st.q))); if (!b) return; await loadBrand(b, true); return renderResults(); }
     case 'profile': return openSheet({ kind: 'profile' });
     case 'city': return openSheet({ kind: 'city' });
@@ -1036,7 +1112,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => guard(async () => {
   if (e.target.matches('[data-tripdate]') && st.sheet) { st.sheet.start = e.target.value || ymd(new Date()); return runTrip(); }
   if (e.target.matches('[data-tripdays]') && st.sheet) { st.sheet.days = +e.target.value; return runTrip(); }
-  if (e.target.id === 'camFile' || e.target.id === 'picFile') { const f = e.target.files[0]; e.target.value = ''; if (f) await scanFile(f); }
+  if (e.target.id === 'camFile' || e.target.id === 'picFile') { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) await scanFiles(fs); }
   if (e.target.matches('[data-cityselect]') && e.target.value) { const v = e.target.value; closeSheet(); await saveProfile({ city: v }); shell(); render(); const r = await locateCity(v); if (!r) throw new Error('Couldn\'t find the weather for ' + v.split(',')[0] + '.'); await setCity(v, r.latitude, r.longitude); }
 }));
 document.addEventListener('submit', e => { e.preventDefault(); handleForm(e.target); });
