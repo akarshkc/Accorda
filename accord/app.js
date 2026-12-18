@@ -760,6 +760,13 @@ function resolveRef(ref) {
 const pk0 = (p, s) => s.conc ? { ...p, conc: CONC[s.conc].label } : p;
 const CREDITS = new Set(); // photo credits seen this visit, listed in the profile
 const ACC_COL = name => { const s = String(name).toLowerCase(); const hit = RULES.find(r => r[1].test(s)); const key = hit ? hit[0] : Object.keys(ACC).find(k => ACC[k][0].toLowerCase().includes(s.split(' ')[0])); return key ? ACC[key][1] : 'var(--accent)'; };
+// Price in India: one line that opens today's prices from Indian shops (no reliable price data to show a number).
+function priceLine(p, s, it) {
+  if (String(p.id).startsWith('c:')) return '';
+  const k = (it && it.custom && it.custom.conc && concKey({ conc: it.custom.conc })) || s.conc || concKey(p);
+  const q = [p.brand, p.name, k ? CONC_Q[k] || CONC[k].label : '', 'price India'].filter(Boolean).join(' ');
+  return `<p class="pricehint"><a href="https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer">See today's price in India →</a></p>`;
+}
 function sheetPerfume(s) {
   const R = resolveRef(s.ref); if (!R) return head('Not found');
   const { p, it } = R; const P = hasNotes(p) ? profile(p) : null;
@@ -769,7 +776,7 @@ function sheetPerfume(s) {
   const meta = rec && rec.noteMeta; const img = p.img || (rec && rec.img) || IMG.get(p.id);
   const pp = img ? { ...p, img } : p;
   let h = `<div style="display:flex;justify-content:flex-end;margin-bottom:-36px;position:relative;z-index:2"><button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>
-  <div class="hero">${mount(pp)}</div><div class="ptitle"><div><p class="eyebrow">${esc(p.brand)}</p><h2>${esc(p.name)}</h2><p>${esc([p.conc, p.year, AUDN[p.aud] || ''].filter(Boolean).join(' · '))}</p></div>${(() => { const on = isFav(favKey(s.ref)); return `<button class="heart${on ? ' on' : ''}" data-fav="${esc(s.ref)}" aria-pressed="${on}" aria-label="${on ? 'Remove from favourites' : 'Add to favourites'}">${I.heart}</button>`; })()}</div>
+  <div class="hero">${mount(pp)}</div><div class="ptitle"><div><p class="eyebrow">${esc(p.brand)}</p><h2>${esc(p.name)}</h2><p>${esc([p.conc, p.year, AUDN[p.aud] || ''].filter(Boolean).join(' · '))}</p>${priceLine(p, s, it)}</div>${(() => { const on = isFav(favKey(s.ref)); return `<button class="heart${on ? ' on' : ''}" data-fav="${esc(s.ref)}" aria-pressed="${on}" aria-label="${on ? 'Remove from favourites' : 'Add to favourites'}">${I.heart}</button>`; })()}</div>
   <div class="acts">${it ? `<button class="btn" data-remove="${esc(it.id)}">Remove from collection</button>` : `<button class="btn a" data-add="${esc(s.ref)}">${I.plus} Add to collection</button>`}</div>`;
   const B = !it && P ? buyCheck(pk0(p, s)) : null;
   if (B) h += `<div class="buy"><p class="eyebrow">Should I buy it?</p><div class="bv"><span class="tag ${B.verdict[1]}">${B.verdict[0]}</span> ${esc(B.verdict[2])}</div>
