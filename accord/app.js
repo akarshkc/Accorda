@@ -433,7 +433,7 @@ async function tripForecast(t) {
   return { day: Math.round(day), night: Math.round(night), hum: Math.round(hum || 60), rain, n: (D.time || []).length };
 }
 function tripPlan(fc) {
-  const ready = col().filter(x => hasNotes(x.p)); if (ready.length < 2) return null;
+  const ready = col().filter(x => hasNotes(x.p)); if (ready.length < 1) return null;
   const occ = st.occ, place = st.place; st.occ = 'every'; st.place = 'out';
   try {
     const score = (wx) => withWx(wx, () => ready.map(x => ({ x, f: fitNow(x.p) })).sort((a, b) => b.f - a.f));
@@ -470,7 +470,7 @@ const tripRes = s => s.place ? `<button class="pairrow" data-act="tripchange"><d
 async function runTrip() {
   const s = st.sheet; if (!s || s.kind !== 'trip' || !s.place) return;
   s.busy = true; s.err = ''; renderSheet();
-  try { s.fc = await tripForecast(s); s.plan = tripPlan(s.fc); if (!s.plan) s.err = 'Add at least two perfumes to your collection first.'; }
+  try { s.fc = await tripForecast(s); s.plan = tripPlan(s.fc); if (!s.plan) s.err = 'Add a perfume to your collection first.'; }
   catch (e) { s.err = e.message && /forecast/i.test(e.message) ? e.message : 'Couldn’t get the forecast right now. Try again in a moment.'; }
   if (st.sheet === s) { s.busy = false; renderSheet(); }
 }
@@ -558,7 +558,7 @@ function viewCollection() {
   if (st.wx) html += `<div class="wx"><div class="t">${st.wx.feels}°</div><div class="d"><b>${esc((st.prof.city || '').split(',')[0])} · ${esc(feelWord())}</b><span>${esc(WMO(st.wx.code))}, ${st.wx.temp}° (feels ${st.wx.feels}°), humidity ${st.wx.hum}%. ${esc(wxTip())}${st.wx.sample ? ' <i>Sample weather in this preview.</i>' : ''}</span></div></div>`;
   else if (st.prof && st.prof.lat == null) html += `<button class="wx" data-act="city" style="width:100%;text-align:left"><div class="d"><b>${st.prof.city ? 'Getting the weather for ' + esc(st.prof.city.split(',')[0]) + '…' : 'Add your city'}</b><span>${st.prof.city ? 'If this doesn\'t update, tap to choose your city again.' : 'Accord picks what to wear from the live weather where you are.'}</span></div></button>`;
   const ready = C.filter(x => hasNotes(x.p));
-  if (ready.length >= 2) {
+  if (ready.length >= 1) {
     const best = wearToday(ready).slice(0, Math.min(4, ready.length));
     const heat = !!(placeWx() && placeWx().feels >= 28);
     html += `<div class="sh"><h2>Wear today</h2><div class="seg mini" role="group" aria-label="Where you'll be"><button data-place="out" aria-pressed="${st.place !== 'ac'}">Outdoors</button><button data-place="ac" aria-pressed="${st.place === 'ac'}">In AC</button></div></div>
