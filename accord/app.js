@@ -508,7 +508,9 @@ async function runTrip() {
 }
 
 /* ---------- what suits this person ---------- */
-function audOk(p) { const s = (st.prof && st.prof.suggest) || 'a'; return s === 'a' || p.aud === 'u' || p.aud === s; }
+const AUD_OPTS = [['a', 'All'], ['f', 'Women'], ['m', 'Men'], ['u', 'Unisex']];
+const audSel = () => { const s = (st.prof && st.prof.suggest) || 'a'; return AUD_OPTS.some(o => o[0] === s) ? s : 'a'; };
+function audOk(p) { const s = audSel(); return s === 'a' || (p.aud || 'u') === s; }
 function ageFit(p) {
   const a = ageNow(); if (!a) return 0; const v = profile(p).v; const g = k => v[k] || 0;
   if (a < 25) return (g('fresh') + g('fruity') + g('citrus') + g('gourmand')) * .6 - (g('oud') + g('leather') + g('smoky')) * .5;
@@ -642,7 +644,8 @@ function resultsHTML() {
     const P = picksForMe(8);
     const fams = [['all', 'All'], ['citrus', 'Citrus'], ['fresh', 'Fresh'], ['aromatic', 'Aromatic'], ['floral', 'Floral'], ['woody', 'Woody'], ['warmspice', 'Spicy'], ['gourmand', 'Sweet'], ['amber', 'Amber'], ['leather', 'Leather'], ['oud', 'Oud']];
     const browse = DB.filter(verified).filter(audOk).filter(p => st.fam === 'all' || profile(p).dom.slice(0, 2).some(([k]) => k === st.fam));
-    return `<div class="sh"><h2>Picked for you</h2><span class="mute">${ageNow() ? 'your age, ' : ''}weather${st.items.length ? ', collection' : ''}</span></div>
+    return `<div class="chips audrow" role="group" aria-label="Show perfumes for">${AUD_OPTS.map(([k, l]) => `<button data-aud="${k}" aria-pressed="${audSel() === k}">${l}</button>`).join('')}</div>
+    <div class="sh"><h2>Picked for you</h2><span class="mute">${ageNow() ? 'your age, ' : ''}weather${st.items.length ? ', collection' : ''}</span></div>
     <div class="picks">${P.map(x => `<button class="pick" data-open="db:${esc(x.q.id)}">${mount(x.q)}<b>${esc(x.q.name)}</b><span>${esc(x.why)}</span></button>`).join('')}</div>
     <div class="sh"><h2>Browse</h2></div>
     <div class="chips">${fams.map(([k, l]) => `<button data-fam="${k}" aria-pressed="${st.fam === k}">${l}</button>`).join('')}</div>
@@ -807,7 +810,7 @@ function sheetPerfume(s) {
   const meta = rec && rec.noteMeta; const img = p.img || (rec && rec.img) || IMG.get(p.id);
   const pp = img ? { ...p, img } : p;
   let h = `<div style="display:flex;justify-content:flex-end;margin-bottom:-36px;position:relative;z-index:2"><button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>
-  <div class="hero">${mount(pp)}</div><div class="ptitle"><div><p class="eyebrow">${esc(p.brand)}</p><h2>${esc(p.name)}</h2><p>${esc([p.conc, p.year].filter(Boolean).join(' · '))}</p>${priceLine(p, s, it)}</div>${(() => { const on = isFav(favKey(s.ref)); return `<button class="heart${on ? ' on' : ''}" data-fav="${esc(s.ref)}" aria-pressed="${on}" aria-label="${on ? 'Remove from favourites' : 'Add to favourites'}">${I.heart}</button>`; })()}</div>
+  <div class="hero">${mount(pp)}</div><div class="ptitle"><div><p class="eyebrow">${esc(p.brand)}</p><h2>${esc(p.name)}</h2><p>${esc([p.conc, p.year, AUDN[p.aud] || ''].filter(Boolean).join(' · '))}</p>${priceLine(p, s, it)}</div>${(() => { const on = isFav(favKey(s.ref)); return `<button class="heart${on ? ' on' : ''}" data-fav="${esc(s.ref)}" aria-pressed="${on}" aria-label="${on ? 'Remove from favourites' : 'Add to favourites'}">${I.heart}</button>`; })()}</div>
   <div class="acts">${it ? `<button class="btn" data-remove="${esc(it.id)}">Remove from collection</button>` : `<button class="btn a" data-add="${esc(s.ref)}">${I.plus} Add to collection</button>`}</div>`;
   const B = !it && P ? buyCheck(pk0(p, s)) : null;
   if (B) h += `<div class="buy"><p class="eyebrow">Should I buy it?</p><div class="bv"><span class="tag ${B.verdict[1]}">${B.verdict[0]}</span> ${esc(B.verdict[2])}</div>
@@ -927,7 +930,6 @@ function profileFields(p) {
 function sheetProfile() {
   const p = st.prof || {};
   return head('Your profile', st.user ? esc(st.user.email) : 'Saved on this device') + `<form data-form="profile">${profileFields(p)}
-  <div class="f" style="margin-bottom:16px"><span class="fl">Show perfumes</span>${segs('suggest', p.suggest || 'a', [['a', 'All'], ['f', 'Women’s & unisex'], ['m', 'Men’s & unisex']])}</div>
   <div class="f" style="margin-bottom:20px"><span class="fl">City</span><button type="button" class="btn full" data-act="city" style="justify-content:flex-start">${I.pin} ${esc(p.city || 'Choose your city')}</button></div>
   <button class="btn p full" type="submit">Save</button></form>
   ${CREDITS.size ? `<details class="credits" style="margin-top:18px"><summary>Photo credits</summary>${[...CREDITS].map(esc).join('<br>')}</details>` : ''}
@@ -1220,6 +1222,7 @@ document.addEventListener('click', e => guard(async () => {
   if (d.remove) { const it = st.items.find(x => x.id === d.remove); return openSheet({ kind: 'remove', id: d.remove, name: it ? it.name : 'this perfume', back: st.sheet }); }
   if (d.confirmremove) { closeSheet(); return removeItem(d.confirmremove); }
   if (d.fam) { st.fam = d.fam; return renderResults(); }
+  if (d.aud) { await saveProfile({ suggest: d.aud }); return renderResults(); }
   if (d.fav) { t.classList.toggle('on'); return toggleFav(d.fav); }
   if (d.colview) { st.colView = d.colview; return render(); }
   if (d.slot) return openSheet({ kind: 'pick', slot: +d.slot });
@@ -1297,7 +1300,7 @@ function handleForm(f) {
         if (!g) { if (kind === 'onboard') return gateOnboard('Choose an option for “I am”.'); throw new Error('Choose an option for “I am”.'); }
         if (!(age >= 13 && age <= 110)) throw new Error('Enter an age between 13 and 110.');
         const patch = { name: (fd.name || '').trim(), gender: g, age, age_year: YEAR };
-        if (kind === 'profile') { patch.suggest = segv('suggest') || 'a'; patch.theme = (st.prof && st.prof.theme) === 'light' ? 'light' : 'dark'; await saveProfile(patch); closeSheet(); shell(); render(); return toast('Profile saved'); }
+        if (kind === 'profile') { patch.suggest = audSel(); patch.theme = (st.prof && st.prof.theme) === 'light' ? 'light' : 'dark'; await saveProfile(patch); closeSheet(); shell(); render(); return toast('Profile saved'); }
         patch.suggest = 'a'; patch.theme = 'dark';
         if (!fd.city) return gateOnboard('Choose your country, state and city.');
         patch.city = fd.city; patch.lat = fd.lat === '' ? null : +(+fd.lat).toFixed(3); patch.lon = fd.lon === '' ? null : +(+fd.lon).toFixed(3);
