@@ -423,7 +423,7 @@ function resultsHTML() {
   if (q.length < 2) {
     const P = picksForMe(8);
     const fams = [['all', 'All'], ['citrus', 'Citrus'], ['fresh', 'Fresh'], ['aromatic', 'Aromatic'], ['floral', 'Floral'], ['woody', 'Woody'], ['warmspice', 'Spicy'], ['gourmand', 'Sweet'], ['amber', 'Amber'], ['leather', 'Leather'], ['oud', 'Oud']];
-    const browse = DB.filter(audOk).filter(p => st.fam === 'all' || profile(p).dom.slice(0, 2).some(([k]) => k === st.fam));
+    const browse = DB.filter(audOk).filter(p => st.fam === 'all' || profile(p).dom.slice(0, 2).some(([k]) => k === st.fam)).sort((a, b) => (OSID[b.id] ? 1 : 0) - (OSID[a.id] ? 1 : 0)); // bottles with a studio photo first
     return `<div class="sh"><h2>Picked for you</h2><span class="mute">${ageNow() ? 'your age, ' : ''}weather${st.items.length ? ', collection' : ''}</span></div>
     <div class="picks">${P.map(x => `<button class="pick" data-open="db:${esc(x.q.id)}">${mount(x.q)}<b>${esc(x.q.name)}</b><span>${esc(x.why)}</span></button>`).join('')}</div>
     <div class="sh"><h2>Browse</h2></div>
