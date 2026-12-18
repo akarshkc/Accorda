@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Accord</title>
+<meta name="claude:search" content="Accord is a perfume collection app. You keep your bottles, see each perfume's accords, note pyramid and when to wear it, get picks for today's weather, search and scan bottles, and see how two perfumes layer. Calm, roomy design in warm neutral tones with light and dark themes.">
 <meta name="description" content="Your perfume collection, notes, weather picks and layering.">
 <meta name="theme-color" content="#121211">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -83,8 +84,9 @@ section.view{padding-top:8px;animation:fade .35s ease}
 /* bottle mount */
 .mount{background:var(--mount);border-radius:14px;display:grid;place-items:center;overflow:hidden;position:relative}
 .mount img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;padding:10px}
-.mount .ph{font-family:var(--serif);font-size:34px;color:#B9AE9C;font-weight:600}
-.mount .ph small{display:block;font-family:var(--sans);font-size:10px;letter-spacing:.14em;text-transform:uppercase;text-align:center;margin-top:2px}
+.mount .ph{display:flex;flex-direction:column;align-items:center;gap:8px;color:#B4A890;padding:8px}
+.mount .ph svg{width:30%;max-width:56px;height:auto}
+.mount .ph small{display:block;font-family:var(--sans);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;text-align:center;line-height:1.3}
 
 /* section heads */
 .sh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:6px 0 16px}
@@ -136,7 +138,7 @@ select.in{appearance:none;-webkit-appearance:none;background-image:linear-gradie
 .r{display:flex;align-items:center;gap:14px;padding:13px 16px;border-bottom:1px solid var(--line)}
 .r:last-child{border-bottom:0}
 .r .mount{width:64px;height:64px;flex:none;border-radius:10px}
-.r .mount img{padding:4px}.r .mount .ph{font-size:24px}
+.r .mount img{padding:4px}.r .mount .ph svg{width:44%}
 .r .mount .ph small,.pairrow .mount .ph small{display:none}
 .r .txt{flex:1;min-width:0;border:0;background:none;text-align:left;padding:0}
 .r .txt b{display:block;font-size:16.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -192,11 +194,20 @@ select.in{appearance:none;-webkit-appearance:none;background-image:linear-gradie
 .credits summary{cursor:pointer}
 .pairrow{display:flex;align-items:center;gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 16px 12px 12px;margin-bottom:12px;color:var(--ink);width:100%;text-align:left}
 .pairrow .mount{width:60px;height:60px;flex:none;border-radius:10px}
-.pairrow .mount img{padding:3px}.pairrow .mount .ph{font-size:18px}
+.pairrow .mount img{padding:3px}.pairrow .mount .ph svg,.sugrow .mount .ph svg{width:44%}
+.sugrow .mount .ph small{display:none}
 .pairrow .txt{flex:1;min-width:0}.pairrow b{display:block;font-size:16.5px;line-height:1.3}.pairrow .txt span{font-size:14px;color:var(--mute)}
 .score{font-family:var(--serif);font-size:26px;font-weight:600;color:var(--accent);flex:none}
 
 /* layer */
+.suggest{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:22px 20px 20px;margin-bottom:34px;box-shadow:var(--shadow)}
+.suggest h3{font-size:25px;margin:6px 0 4px;line-height:1.2}
+.suggest>.mute{margin:0 0 16px;font-size:15.5px}
+.sugrow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:14px 2px;color:var(--ink)}
+.sugrow .mount{width:60px;height:60px;flex:none;border-radius:12px}.sugrow .mount img{padding:3px}
+.sugrow .txt{flex:1;min-width:0}.sugrow b{display:block;font-size:16.5px;line-height:1.3}.sugrow .txt>span{font-size:14px;color:var(--mute)}
+.sugrow .mood{display:block;font-size:12.5px!important;font-weight:700;letter-spacing:.04em;color:var(--accent)!important;margin-bottom:1px}
+.sheet .sugrow:first-of-type{border-top:0}
 .slots{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin-bottom:22px}
 .slot{border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:12px;text-align:center;min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
 .slot .mount{width:100%;max-width:200px;aspect-ratio:1/1}

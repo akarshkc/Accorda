@@ -1,5 +1,6 @@
 /* Accord app. Uses engine.js (DB, profile, pair, story, ACC, SNAME, BYID, AUDN) and config.js. */
 const CFG = window.ACCORD_CONFIG || {};
+const PREVIEW = !!CFG.preview; // design preview inside Claude: sample weather, your own bottle photos
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -117,7 +118,7 @@ async function removeItem(id) {
 
 /* ---------- OurScent (through our server function; shown per request, not stored) ---------- */
 let osActive = 0; const osQ = [];
-const osSlot = () => new Promise(r => { if (osActive < 3) { osActive++; r(); } else osQ.push(r); });
+const osSlot = () => new Promise(r => { if (osActive < 6) { osActive++; r(); } else osQ.push(r); });
 const osFree = () => { const n = osQ.shift(); if (n) n(); else osActive--; };
 async function os(action, params = {}, body, type) {
   await osSlot();
@@ -200,8 +201,8 @@ const hasNotes = p => p.top.length + p.heart.length + p.base.length > 0;
 
 /* ---------- bottle photos ---------- */
 const IMG = new Map(); // perfume id -> url or null
-const ph = p => `<span class="ph">${esc((p.brand || p.name || '?').trim()[0] || '?')}<small>${esc((p.brand || '').slice(0, 18))}</small></span>`;
-const imgTag = (u, p) => `<img src="${esc(u)}" alt="${esc(p.name)} bottle" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ph',textContent:'·'}))">`;
+const ph = p => `<span class="ph"><svg viewBox="0 0 40 56" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="7" y="18" width="26" height="34" rx="6"/><path d="M16 18v-5h8v5M14 6h12v7H14z"/></svg><small>${esc((p.brand || '').slice(0, 22))}</small></span>`;
+const imgTag = (u, p) => `<img src="${esc(u)}" alt="${esc(p.name)} bottle" decoding="async" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ph',textContent:'·'}))">`;
 function mount(p, cls = '') { REG.set(p.id, p); const u = p.img || IMG.get(p.id); return `<div class="mount ${cls}" data-mount="${esc(p.id)}">${u ? imgTag(u, p) : ph(p)}</div>`; }
 async function findImg(p) {
   if (p.img || IMG.has(p.id)) return p.img || IMG.get(p.id);
@@ -215,14 +216,14 @@ async function findImg(p) {
 const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
   if (!e.isIntersecting) return; io.unobserve(e.target); const id = e.target.dataset.mount; const p = REG.get(id); if (!p) return;
   findImg(p).then(u => { if (u) document.querySelectorAll(`[data-mount="${CSS.escape(id)}"]`).forEach(el => { if (!el.querySelector('img')) el.innerHTML = imgTag(u, p); }); });
-}), { rootMargin: '300px' }) : null;
+}), { rootMargin: '600px' }) : null;
 function watchImgs(root) { if (io) root.querySelectorAll('.mount[data-mount]').forEach(el => { if (!el.querySelector('img') && !IMG.has(el.dataset.mount)) io.observe(el); }); }
 
 /* ---------- weather (Open-Meteo, free) ---------- */
 const WMO = c => c === 0 ? 'Clear' : c <= 3 ? 'Partly cloudy' : c <= 48 ? 'Foggy' : c <= 57 ? 'Drizzle' : c <= 67 ? 'Rain' : c <= 77 ? 'Snow' : c <= 82 ? 'Showers' : 'Thunderstorms';
 const curSeason = () => { const m = new Date().getMonth(); return m >= 2 && m <= 4 ? 0 : m >= 5 && m <= 7 ? 1 : m >= 8 && m <= 10 ? 2 : 3; };
 async function loadWeather(force) {
-  const p = st.prof; if (!p || p.lat == null) return;
+  const p = st.prof; if (!p || p.lat == null) { if (PREVIEW && p) sampleWeather(); return; }
   const c = LS.get('accord.wx', null);
   if (!force && c && c.lat === p.lat && c.lon === p.lon && Date.now() - c.at < 30 * 60e3) { st.wx = c; return; }
   try {
@@ -230,8 +231,9 @@ async function loadWeather(force) {
     const j = await getJSON(u); const x = j.current;
     st.wx = { lat: p.lat, lon: p.lon, at: Date.now(), temp: Math.round(x.temperature_2m), feels: Math.round(x.apparent_temperature), hum: x.relative_humidity_2m, day: !!x.is_day, code: x.weather_code };
     LS.set('accord.wx', st.wx); render(); if (st.sheet) renderSheet();
-  } catch (e) { console.warn('weather', e); }
+  } catch (e) { console.warn('weather', e); if (PREVIEW) sampleWeather(); }
 }
+function sampleWeather() { const h = new Date().getHours(); st.wx = { temp: 24, feels: 25, hum: 62, day: h >= 6 && h < 18, code: 2, sample: true }; render(); }
 const tod = () => st.wx ? (st.wx.day ? 'day' : 'night') : (h => h >= 6 && h < 18 ? 'day' : 'night')(new Date().getHours());
 function wxWeights() { if (!st.wx) { const w = [0, 0, 0, 0]; w[curSeason()] = 1; return w; } const t = st.wx.feels; return t >= 30 ? [.2, 1, 0, 0] : t >= 25 ? [.5, .8, .1, 0] : t >= 20 ? [1, .4, .4, 0] : t >= 15 ? [.5, 0, 1, .3] : t >= 8 ? [.1, 0, .7, 1] : [0, 0, .3, 1]; }
 function fitNow(p) {
@@ -323,7 +325,7 @@ function viewCollection() {
   const C = col(); const name = firstName();
   const greet = (h => h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening')(new Date().getHours());
   let html = `<div class="vh"><p class="eyebrow">${greet}${name ? ', ' + esc(name) : ''}</p><h1>Your collection</h1></div>`;
-  if (st.wx) html += `<div class="wx"><div class="t">${st.wx.feels}°</div><div class="d"><b>${esc((st.prof.city || '').split(',')[0])} · ${esc(feelWord())}</b><span>${esc(WMO(st.wx.code))}, ${st.wx.temp}° (feels ${st.wx.feels}°), humidity ${st.wx.hum}%. ${esc(wxTip())}</span></div></div>`;
+  if (st.wx) html += `<div class="wx"><div class="t">${st.wx.feels}°</div><div class="d"><b>${esc((st.prof.city || '').split(',')[0])} · ${esc(feelWord())}</b><span>${esc(WMO(st.wx.code))}, ${st.wx.temp}° (feels ${st.wx.feels}°), humidity ${st.wx.hum}%. ${esc(wxTip())}${st.wx.sample ? ' <i>Sample weather in this preview.</i>' : ''}</span></div></div>`;
   else if (st.prof && st.prof.lat == null) html += `<button class="wx" data-act="city" style="width:100%;text-align:left"><div class="d"><b>${st.prof.city ? 'Getting the weather for ' + esc(st.prof.city.split(',')[0]) + '…' : 'Add your city'}</b><span>${st.prof.city ? 'If this doesn\'t update, tap to choose your city again.' : 'Accord picks what to wear from the live weather where you are.'}</span></div></button>`;
   const ready = C.filter(x => hasNotes(x.p));
   if (ready.length >= 2) {
@@ -371,7 +373,7 @@ function resultsHTML() {
   const s = wState[k];
   let tail = '';
   if (!OS_SEARCH.has(k) && s !== 'err') tail = `<div class="r"><span class="spin"></span><span class="mute small">Searching perfumes worldwide…</span></div>`;
-  else if (s === 'err') tail = `<div class="r"><span class="mute small" style="flex:1">Worldwide search isn't available right now.</span><button class="btn sm" data-act="retry">Try again</button></div>`;
+  else if (s === 'err') tail = PREVIEW ? `<div class="r"><span class="mute small">Worldwide search, bottle photos and scanning switch on once the app is hosted.</span></div>` : `<div class="r"><span class="mute small" style="flex:1">Worldwide search isn't available right now.</span><button class="btn sm" data-act="retry">Try again</button></div>`;
   if (!rows.length && OS_SEARCH.has(k)) tail = `<div class="r"><span class="mute small">No perfume found for “${esc(q)}”. Check the spelling, or add it by hand.</span></div>`;
   return `<div class="rows">${rows.join('')}${tail}<div class="r"><button class="txt" data-act="manual"><b>Can't find it?</b><span>Add it with your own notes</span></button></div></div>`;
 }
@@ -385,6 +387,14 @@ function viewLayer() {
   const [a, b] = st.layer.map(it => it && C.find(x => x.it.id === it.id));
   const slot = (x, i) => x ? `<button class="slot" data-slot="${i}">${mount(x.p)}<b>${esc(x.p.name)}</b><span class="mute small">Change</span></button>` : `<button class="slot emptyslot" data-slot="${i}">${I.plus}<span>Choose a perfume</span></button>`;
   html += `<div class="slots">${slot(a, 0)}<span class="plus">+</span>${slot(b, 1)}</div>`;
+  const one = a && !b ? a : (!a && b ? b : null);
+  if (one) {
+    const sug = suggestFor(one.p, C.filter(x => x.it.id !== one.it.id));
+    const feel = profile(one.p).dom.slice(0, 2).map(([k]) => (MOOD[k] || ACC[k][0]).toLowerCase());
+    html += `<div class="suggest"><p class="eyebrow">Suggested for you</p><h3>${esc(one.p.name)} is ${esc(list(feel))}.</h3><p class="mute">Pick the feel you'd like to add:</p>
+    ${sug.map(s => `<button class="sugrow" data-pickslot="${a ? 1 : 0}|${esc(s.x.it.id)}">${mount(s.x.p)}<div class="txt"><span class="mood">${esc(s.mood)}</span><b>${esc(s.x.p.name)}</b><span>${esc(s.r.verdict[0])}</span></div><span class="score">${s.r.s}</span></button>`).join('')}
+    <button class="btn full" data-slot="${a ? 1 : 0}" style="margin-top:6px">See all perfumes</button></div>`;
+  }
   if (a && b) {
     const r = pair(a.p, b.p), s = story(a.p, b.p);
     html += `<div class="result"><div class="ring"><span class="n" style="color:${r.verdict[1]}">${r.s}</span><div><b>${r.verdict[0]}</b><span class="mute small">out of 100</span></div></div>
@@ -398,13 +408,24 @@ function viewLayer() {
   return html;
 }
 
+const MOOD = { citrus: 'Bright & citrusy', fresh: 'Fresh & clean', green: 'Green & crisp', aromatic: 'Barbershop fresh', fruity: 'Fruity', floral: 'Flowery', freshspice: 'Peppery & lively', powdery: 'Soft & powdery', musk: 'Clean & musky', woody: 'Bold & woody', earthy: 'Earthy & mossy', warmspice: 'Warm & spicy', leather: 'Leathery & rugged', gourmand: 'Sweet & cosy', amber: 'Warm amber glow', smoky: 'Smoky & dark', oud: 'Rich oud' };
+// What a partner adds to a perfume: the strongest accord it brings that the first one lacks.
+function moodOf(base, q) { const B = profile(base).v; const Q = profile(q).dom; const add = Q.find(([k, x]) => x > .1 && (B[k] || 0) < .08) || Q[0]; return add ? (MOOD[add[0]] || ACC[add[0]][0]) : ''; }
+function suggestFor(p, others) {
+  const all = others.map(x => ({ x, r: pair(p, x.p), mood: moodOf(p, x.p) })).sort((a, b) => b.r.raw - a.r.raw);
+  const out = [], seen = new Set();
+  all.forEach(s => { if (out.length < 4 && s.r.s >= 52 && !seen.has(s.mood)) { seen.add(s.mood); out.push(s); } });
+  all.forEach(s => { if (out.length < 3 && !out.includes(s)) out.push(s); });
+  return out;
+}
+
 /* ---------- sheets ---------- */
 function openSheet(s) { st.sheet = s; renderSheet(); document.body.style.overflow = 'hidden'; }
 function closeSheet() { st.sheet = null; const r = $('#sheetRoot'); if (r) r.innerHTML = ''; document.body.style.overflow = ''; }
 function renderSheet() {
   const r = $('#sheetRoot'); if (!r || !st.sheet) return;
   const s = st.sheet; const keepY = r.querySelector('.panel') ? r.querySelector('.panel').scrollTop : 0;
-  const body = s.kind === 'perfume' ? sheetPerfume(s) : s.kind === 'add' ? sheetAdd() : s.kind === 'manual' ? sheetManual() : s.kind === 'scan' ? sheetScan(s) : s.kind === 'profile' ? sheetProfile() : s.kind === 'city' ? sheetCity(s) : s.kind === 'pick' ? sheetPick(s) : s.kind === 'newpass' ? sheetNewPass() : '';
+  const body = s.kind === 'perfume' ? sheetPerfume(s) : s.kind === 'add' ? sheetAdd() : s.kind === 'manual' ? sheetManual() : s.kind === 'scan' ? sheetScan(s) : s.kind === 'profile' ? sheetProfile() : s.kind === 'city' ? sheetCity(s) : s.kind === 'pick' ? sheetPick(s) : s.kind === 'newpass' ? sheetNewPass() : s.kind === 'remove' ? sheetRemove(s) : '';
   r.innerHTML = `<div class="sheet" data-backdrop><div class="panel" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;
   r.querySelector('.panel').scrollTop = keepY; watchImgs(r);
 }
@@ -478,7 +499,10 @@ function sheetScan(s) {
 }
 function sheetPick(s) {
   const C = col().filter(x => hasNotes(x.p));
-  return head('Choose a perfume') + `<div class="grid">${C.map(x => `<button class="card" data-pickslot="${s.slot}|${esc(x.it.id)}">${mount(x.p)}<b>${esc(x.p.name)}</b><span>${esc(x.p.brand)}</span></button>`).join('')}</div>`;
+  const otherRef = st.layer[s.slot ? 0 : 1]; const other = otherRef && C.find(x => x.it.id === otherRef.id);
+  if (!other) return head('Choose a perfume') + `<div class="grid">${C.map(x => `<button class="card" data-pickslot="${s.slot}|${esc(x.it.id)}">${mount(x.p)}<b>${esc(x.p.name)}</b><span>${esc(x.p.brand)}</span></button>`).join('')}</div>`;
+  const R = C.filter(x => x.it.id !== other.it.id).map(x => ({ x, r: pair(other.p, x.p), mood: moodOf(other.p, x.p) })).sort((a, b) => b.r.raw - a.r.raw);
+  return head('Choose a partner', 'Best matches for ' + esc(other.p.name) + ' come first.') + R.map(s2 => `<button class="sugrow" data-pickslot="${s.slot}|${esc(s2.x.it.id)}">${mount(s2.x.p)}<div class="txt"><span class="mood">${esc(s2.mood)}</span><b>${esc(s2.x.p.name)}</b><span>${esc(s2.r.verdict[0])}</span></div><span class="score">${s2.r.s}</span></button>`).join('');
 }
 const segs = (name, val, opts) => `<div class="seg" data-seg="${name}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${val === v}">${l}</button>`).join('')}</div>`;
 function profileFields(p) {
@@ -506,6 +530,7 @@ function sheetCity(s) {
   <div id="cityRes">${cityRes(s)}</div>`;
 }
 const cityRes = s => (s.res || []).map((r, i) => `<button class="pairrow" data-cityres="${i}"><div class="txt"><b>${esc(r.name)}</b><span>${esc([r.admin1, r.country].filter(Boolean).join(', '))}</span></div></button>`).join('') + (s.busy ? '<span class="spin"></span>' : (s.q && s.q.length > 1 && s.res && !s.res.length ? '<p class="mute small">No city found.</p>' : ''));
+function sheetRemove(s) { return head('Remove ' + esc(s.name) + '?', 'It will be taken out of your collection. You can add it again any time.') + `<div class="stack" style="margin-top:8px"><button class="btn p full" data-confirmremove="${esc(s.id)}">Remove</button><button class="btn full" data-act="close">Keep it</button></div>`; }
 function sheetNewPass() { return head('Choose a new password') + `<form data-form="newpass"><label class="f"><span>New password</span><input class="in" name="pw" type="password" minlength="8" required autocomplete="new-password"></label><button class="btn p full">Save password</button></form>`; }
 
 /* ---------- city & location ---------- */
@@ -578,7 +603,8 @@ document.addEventListener('click', e => guard(async () => {
   if (d.item) return openSheet({ kind: 'perfume', ref: 'item:' + d.item });
   if (d.open) return openSheet({ kind: 'perfume', ref: d.open });
   if (d.add) { t.disabled = true; await addRef(d.add); return; }
-  if (d.remove) { if (confirm('Remove this perfume from your collection?')) { await removeItem(d.remove); closeSheet(); } return; }
+  if (d.remove) { const it = st.items.find(x => x.id === d.remove); return openSheet({ kind: 'remove', id: d.remove, name: it ? it.name : 'this perfume', back: st.sheet }); }
+  if (d.confirmremove) { closeSheet(); return removeItem(d.confirmremove); }
   if (d.fam) { st.fam = d.fam; return renderResults(); }
   if (d.slot) return openSheet({ kind: 'pick', slot: +d.slot });
   if (d.pickslot) { const [i, id] = d.pickslot.split('|'); st.layer[+i] = { id }; closeSheet(); return render(); }
@@ -653,11 +679,13 @@ async function start() {
   applyTheme();
   if (st.sb && !st.user) return gateAuth('in', st.sbDown ? 'Sign-in is unavailable right now.' : '');
   if (!st.prof || !st.prof.gender || !st.prof.age) return gateOnboard();
+  if (PREVIEW && !st.items.length && !LS.get('accord.seeded', false) && CFG.previewItems) { st.items = CFG.previewItems.filter(id => BYID[id]).map(id => ({ id: 'l' + id, pid: id, src: 'db', name: BYID[id].name, brand: BYID[id].brand })); LS.set('accord.items', st.items); LS.set('accord.seeded', true); }
   const t = location.hash.slice(1); if (TABS.some(x => x[0] === t)) st.tab = t;
   shell(); render(); loadWeather();
 }
 (async () => {
   applyTheme();
+  if (CFG.previewImages) Object.entries(CFG.previewImages).forEach(([id, u]) => IMG.set(id, u));
   // Open instantly from the copy saved on this device, then refresh in the background.
   const cached = CFG.supabaseUrl ? LS.get('accord.cache', null) : null;
   if (cached && cached.prof && cached.prof.age && cached.prof.gender) {
@@ -668,5 +696,5 @@ async function start() {
   await initBackend();
   await start();
   setInterval(() => loadWeather(), 30 * 60e3);
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (!PREVIEW && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
