@@ -19,6 +19,8 @@ const I = {
   camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.5h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.3" r="3.4"/></svg>',
   photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m20.5 16-5-5-7.5 8"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.6 4.2-5.3 7.5-5.3s6.2 1.7 7.5 5.3"/></svg>',
@@ -236,7 +238,7 @@ const REG = new Map(); // id -> perfume, for image loading
 function pOfItem(it) {
   let p;
   if (it.src === 'db' && BYID[it.pid]) p = BYID[it.pid];
-  else if (it.src === 'custom') { const c = it.custom || {}; p = { id: 'c:' + it.id, src: 'u', name: it.name, brand: it.brand || '', conc: c.conc || '', year: c.year || '', top: c.top || [], heart: c.heart || [], base: c.base || [], aud: 'u' }; }
+  else if (it.src === 'custom') { const c = it.custom || {}; p = { id: 'c:' + it.id, src: 'u', name: it.name, brand: it.brand || '', conc: c.conc || '', year: c.year || '', top: c.top || [], heart: c.heart || [], base: c.base || [], aud: 'u', myHours: +c.hours || 0 }; }
   else { p = OS_REC.get(it.pid); if (!p) { p = { id: 'os:' + it.pid, osid: it.pid, src: 'os', name: it.name, brand: it.brand || '', conc: '', top: [], heart: [], base: [], aud: 'u', loading: true }; loadRec(it.pid); } }
   if (it.src !== 'custom' && it.custom && it.custom.conc) p = { ...p, conc: it.custom.conc };
   REG.set(p.id, p); return p;
@@ -346,12 +348,29 @@ function lasting(p, rec) {
   if (perf >= 1 && perf <= 5) { const m = (1 + OS_LONG[perf - 1]) / 2; h *= m; const lab = ((pl.labels || {}).en || [])[0] || ''; if (Math.abs(m - 1) > .01) why.push(`OurScent rates its longevity “${lab}”: ${m > 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%.`); }
   let heat = 0;
   if (st.wx) { const t = st.wx.feels; const wf = t >= 30 ? .85 : t >= 26 && st.wx.hum > 70 ? .9 : t < 15 ? 1.1 : 1; h *= wf; heat = t >= 28 ? 1 : 0; if (wf !== 1) why.push(`${t}° today: ${wf < 1 ? 'warmth makes it evaporate faster' : 'cool air slows evaporation'}, ${wf < 1 ? '−' : '+'}${Math.round(Math.abs(1 - wf) * 100)}%.`); }
-  const lo = Math.max(1, Math.round(h * .8)), hi = Math.max(lo + 1, Math.round(h * 1.2));
+  let lo = Math.max(1, Math.round(h * .8)), hi = Math.max(lo + 1, Math.round(h * 1.2));
+  const mine = p.myHours > 0; if (mine) { h = p.myHours; lo = hi = Math.round(h * 2) / 2; } // what you measured on your own skin
   const ps = C.rank / 5 * .6 + heavy * .4;
   const proj = ps < .35 ? 'Stays close to the skin' : ps < .6 ? 'Moderate: noticed at arm’s length' : 'Strong: fills a room for the first hour';
   const occ = st.occ, place = st.place; st.occ = 'every'; st.place = 'out'; const sprays = sprayFor(p, heat); st.occ = occ; st.place = place;
   const topMin = Math.round(15 + 15 * (1 - heavy)), heartEnd = Math.max(1.5, Math.round(h * .45 * 2) / 2);
-  return { key: k, known: !!known, C, lo, hi, hours: h, proj, sprays, why, topMin, heartEnd };
+  return { key: k, known: !!known, C, lo, hi, hours: h, mine, proj, sprays, why, topMin, heartEnd };
+}
+const hrs = L => L.lo === L.hi ? L.lo + ' hours' : L.lo + '–' + L.hi + ' hours';
+// How likely a perfume is to bother people nearby (headaches, nausea): how far it carries, and notes many people find heavy.
+const HEADY = /tuberose|jasmin|gardenia|ylang|lily|narcissus|indol|honeysuckle|frangipani|champaca/;
+function aroundOthers(p, rec) {
+  if (!hasNotes(p)) return null;
+  const P = profile(p); const r = CONC[concKey(p) || 'edp'].rank / 5;
+  const loud = (P.v.oud || 0) + .9 * (P.v.smoky || 0) + .7 * (P.v.leather || 0) + .6 * (P.v.warmspice || 0) + .6 * (P.v.gourmand || 0) + .5 * (P.v.amber || 0);
+  const all = [...p.top, ...p.heart, ...p.base].map(n => String(n).toLowerCase());
+  const punch = all.some(n => /ambrox|ambergris|norlimbanol|akigalawood|iso e/.test(n)) ? .08 : 0; // aroma chemicals made to carry far
+  let x = .35 * r + .3 * P.heavy + .35 * Math.min(1, loud * 1.6) + Math.min(.12, all.filter(n => HEADY.test(n)).length * .04) + punch;
+  const sl = rec && rec.perf && rec.perf.sillage && rec.perf.sillage.options && rec.perf.sillage.options[0];
+  if (sl >= 1 && sl <= 4) x = x * .7 + .3 * ((sl - 1) / 3 * .9 + .1);
+  return x < .42 ? ['Gentle on others', '', 'Unlikely to bother people near you.']
+    : x < .58 ? ['Go light near others', 'ok', '1–2 sprays at work or in closed rooms.']
+    : ['May cause headaches', 'bad', 'Strong for people near you. One spray, or wear it in open air.'];
 }
 const strengthOf = p => CONC[concKey(p) || 'edp'].rank / 5;
 
@@ -535,10 +554,16 @@ function shell() {
   $('#app').innerHTML = `
   <header class="top"><div class="wrap"><div class="brand">Accord<i>.</i></div>
    <button class="chipbtn" data-act="city" aria-label="Change city">${I.pin}<span>${esc(city)}</span></button>
+   <button class="iconbtn themebtn" data-act="theme"></button>
    <button class="avatar" data-act="profile" aria-label="Your profile">${esc(init)}</button></div></header>
   <main><div class="wrap" id="view"></div></main>
   <div class="tabs"><nav aria-label="Sections">${TABS.map(([k, l, ic]) => `<button data-tab="${k}" ${st.tab === k ? 'aria-current="page"' : ''}>${ic}<span>${l}</span></button>`).join('')}</nav></div>
   <div id="sheetRoot"></div>`;
+  themeBtn();
+}
+function themeBtn() {
+  const b = $('.themebtn'); if (!b) return; const light = document.documentElement.dataset.theme === 'light';
+  b.innerHTML = light ? I.moon : I.sun; b.setAttribute('aria-label', light ? 'Switch to dark mode' : 'Switch to light mode');
 }
 function render() {
   if (!$('#view')) return;
@@ -676,7 +701,7 @@ function closeSheet() { st.sheet = null; const r = $('#sheetRoot'); if (r) r.inn
 function renderSheet() {
   const r = $('#sheetRoot'); if (!r || !st.sheet) return;
   const s = st.sheet; const keepY = r.querySelector('.panel') ? r.querySelector('.panel').scrollTop : 0;
-  const body = s.kind === 'perfume' ? sheetPerfume(s) : s.kind === 'scanpick' ? sheetScanPick() : s.kind === 'trip' ? sheetTrip(s) : s.kind === 'manual' ? sheetManual() : s.kind === 'scan' ? sheetScan(s) : s.kind === 'profile' ? sheetProfile() : s.kind === 'city' ? sheetCity(s) : s.kind === 'pick' ? sheetPick(s) : s.kind === 'newpass' ? sheetNewPass() : s.kind === 'remove' ? sheetRemove(s) : '';
+  const body = s.kind === 'perfume' ? sheetPerfume(s) : s.kind === 'scanpick' ? sheetScanPick() : s.kind === 'trip' ? sheetTrip(s) : s.kind === 'manual' ? sheetManual() : s.kind === 'scan' ? sheetScan(s) : s.kind === 'profile' ? sheetProfile() : s.kind === 'city' ? sheetCity(s) : s.kind === 'pick' ? sheetPick(s) : s.kind === 'newpass' ? sheetNewPass() : s.kind === 'remove' ? sheetRemove(s) : s.kind === 'hours' ? sheetHours(s) : '';
   r.innerHTML = `<div class="sheet" data-backdrop><div class="panel" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;
   r.querySelector('.panel').scrollTop = keepY; watchImgs(r);
 }
@@ -708,7 +733,7 @@ function sheetPerfume(s) {
   <div class="acts">${it ? `<button class="btn" data-remove="${esc(it.id)}">Remove from collection</button>` : `<button class="btn a" data-add="${esc(s.ref)}">${I.plus} Add to collection</button>`}</div>`;
   const B = !it && P ? buyCheck(pk0(p, s)) : null;
   if (B) h += `<div class="buy"><p class="eyebrow">Should I buy it?</p><div class="bv"><span class="tag ${B.verdict[1]}">${B.verdict[0]}</span> ${esc(B.verdict[2])}</div>
-  <ul><li><span>Closest you own</span><b>${B.top.s >= .3 ? esc(B.top.x.p.name) + ' · ' + Math.round(B.top.s * 100) + '% alike' : 'Nothing like it yet'}</b></li><li><span>Best months in India</span><b>${B.good.length === 4 ? 'All year' : esc(B.good.join(', '))}</b></li><li><span>Lasts about</span><b>${(L0 => L0.lo + '–' + L0.hi + ' hours')(lasting(pk0(p, s), rec))}</b></li></ul></div>`;
+  <ul><li><span>Closest you own</span><b>${B.top.s >= .3 ? esc(B.top.x.p.name) + ' · ' + Math.round(B.top.s * 100) + '% alike' : 'Nothing like it yet'}</b></li><li><span>Best months in India</span><b>${B.good.length === 4 ? 'All year' : esc(B.good.join(', '))}</b></li><li><span>Lasts about</span><b>${hrs(lasting(pk0(p, s), rec))}</b></li></ul></div>`;
   if (!P) return h + (p.loading ? `<div class="blk"><div class="r" style="padding:0"><span class="spin"></span><span class="mute small">Loading notes…</span></div></div>` : `<p class="mute">No notes for this perfume yet.</p>`);
   const acc = (rec && rec.accords) || p.accords || P.dom.slice(0, 7).map(([k, x]) => ({ name: ACC[k][0], w: x / P.dom[0][1], c: ACC[k][1] }));
   h += `<div class="blk"><h3>Main accords</h3><div class="acc">${acc.map(a => `<div style="width:${Math.round(a.w * 100)}%;background:${a.c || ACC_COL(a.name)}">${esc(a.name)}</div>`).join('')}</div></div>`;
@@ -725,7 +750,9 @@ function sheetPerfume(s) {
   h += `<div class="blk"><h3>How long it lasts</h3>
   <h4 class="wl">Strength${it ? '' : ' of your bottle'}</h4><div class="chips concs">${CONC_ORDER.map(k => `<button data-conc="${k}" aria-pressed="${L.key === k && (L.known || !!s.conc)}">${CONC[k].label}</button>`).join('')}</div>
   ${L.known || s.conc ? '' : '<p class="note">The strength isn’t listed for this one. Tap the one on your bottle.</p>'}
-  <div class="last"><div class="big">${L.lo}–${L.hi}<small> hours</small></div><div><b>${esc(L.proj)}</b><span>${esc(L.sprays)} ${st.wx ? 'in today’s weather' : 'is plenty'}.</span></div></div></div>`;
+  <div class="last"><div class="big">${L.lo === L.hi ? L.lo : L.lo + '–' + L.hi}<small> hours</small></div><div><b>${esc(L.proj)}</b><span>${esc(L.sprays)} ${st.wx ? 'in today’s weather' : 'is plenty'}.</span></div></div>
+  ${(A => A ? `<p class="nowline others"><span class="tag ${A[1]}">${A[0]}</span> ${esc(A[2])}</p>` : '')(aroundOthers(pk, rec))}
+  ${it && it.src === 'custom' ? `<button class="txt mytest" data-hours="${esc(it.id)}">${L.mine ? `<b>Your skin test: ${hrs(L)}</b><span>Change</span>` : `<b>Tested it on your skin?</b><span>Add how many hours it lasted</span>`}</button>` : ''}</div>`;
   const fmtH = x => x < 1 ? Math.round(x * 60) + ' minutes' : (Number.isInteger(x) ? x : x.toFixed(1)) + ' hours';
   const T = meta && (meta.top.length + meta.heart.length + meta.base.length) ? meta : { top: p.top.map(n => ({ name: n })), heart: p.heart.map(n => ({ name: n })), base: p.base.map(n => ({ name: n })) };
   const rid = p.osid || OSID[p.id] || (OS_MATCH.get(p.id) || {}).id;
@@ -758,6 +785,19 @@ async function loadBrand(b, more) {
   const items = arrFrom(j).map(x => hitFrom({ ...x, brand: x.brand || { name: b.name } })).filter(h => h.id && h.name);
   const next = j.next_cursor || j.cursor || j.next || (j.page && j.page.next_cursor) || null;
   const v = { items: [...(more && cur ? cur.items : []), ...items], next }; BRAND_LIST.set(b.id, v); return v;
+}
+function sheetHours(s) {
+  const it = st.items.find(x => x.id === s.id); if (!it) return head('Not found'); const v = +(it.custom || {}).hours || '';
+  return head('How long did it last?', 'From spraying until you could no longer smell it on your skin.') + `<form data-form="hours" data-id="${esc(it.id)}"><label class="f"><span>${esc(it.name)}</span>
+  <div class="hrsin"><input class="in" name="hours" type="number" inputmode="decimal" min="0.5" max="48" step="0.5" value="${v}" placeholder="e.g. 8" required><b>hours</b></div></label>
+  <button class="btn p full">Save</button>${v ? '<button type="button" class="btn full" data-act="clearhours" style="margin-top:10px">Clear my test</button>' : ''}</form>`;
+}
+async function setItemHours(id, hours) {
+  const it = st.items.find(x => x.id === id); if (!it) return;
+  const custom = { ...(it.custom || {}) }; if (hours) custom.hours = hours; else delete custom.hours;
+  if (st.sb) { const { error } = await st.sb.from('collection').update({ custom }).eq('id', id); if (error) throw error; }
+  it.custom = custom; if (!st.sb) LS.set('accord.items', st.items); cacheNow();
+  const back = st.sheet && st.sheet.back; if (back) { st.sheet = back; renderSheet(); } else closeSheet(); render();
 }
 function sheetManual() {
   return head('Add by hand', 'Type the notes from the box or the brand\'s website.') + `<form data-form="manual">
@@ -796,8 +836,7 @@ function profileFields(p) {
 }
 function sheetProfile() {
   const p = st.prof || {};
-  const light = p.theme === 'light';
-  return head('Your profile', st.user ? esc(st.user.email) : 'Saved on this device') + `<button type="button" class="togglerow" data-act="theme" role="switch" aria-checked="${light}"><span><b>Light mode</b><small>${light ? 'On. Turn off for dark mode.' : 'Off. Accord is in dark mode.'}</small></span><i class="tog"></i></button><form data-form="profile">${profileFields(p)}
+  return head('Your profile', st.user ? esc(st.user.email) : 'Saved on this device') + `<form data-form="profile">${profileFields(p)}
   <div class="f" style="margin-bottom:16px"><span class="fl">Suggest perfumes made for</span>${segs('suggest', p.suggest || 'a', [['a', 'Everyone'], ['f', 'Women + unisex'], ['m', 'Men + unisex']])}</div>
   <div class="f" style="margin-bottom:20px"><span class="fl">City</span><button type="button" class="btn full" data-act="city" style="justify-content:flex-start">${I.pin} ${esc(p.city || 'Choose your city')}</button></div>
   <button class="btn p full" type="submit">Save</button></form>
@@ -948,6 +987,7 @@ document.addEventListener('click', e => guard(async () => {
   if (d.place) { st.place = d.place; LS.set('accord.place', st.place); return render(); }
   if (d.tripplace) { const s2 = st.sheet, r = s2.res[+d.tripplace]; s2.place = { name: r.name, sub: [r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude }; return runTrip(); }
   if (d.conc && st.sheet && st.sheet.kind === 'perfume') { const R = resolveRef(st.sheet.ref); if (R && R.it) return setItemConc(R.it.id, d.conc); st.sheet.conc = d.conc; return renderSheet(); }
+  if (d.hours) return openSheet({ kind: 'hours', id: d.hours, back: st.sheet });
   if (d.remove) { const it = st.items.find(x => x.id === d.remove); return openSheet({ kind: 'remove', id: d.remove, name: it ? it.name : 'this perfume', back: st.sheet }); }
   if (d.confirmremove) { closeSheet(); return removeItem(d.confirmremove); }
   if (d.fam) { st.fam = d.fam; return renderResults(); }
@@ -971,7 +1011,8 @@ document.addEventListener('click', e => guard(async () => {
     case 'city': return openSheet({ kind: 'city' });
     case 'gps': t.disabled = true; closeSheet(); return useGps();
     case 'retry': OS_SEARCH.delete(norm(expandQ(st.q))); wState = {}; return onSearch(st.q);
-    case 'theme': await saveProfile({ theme: (st.prof && st.prof.theme) === 'light' ? 'dark' : 'light' }); renderSheet(); return;
+    case 'theme': await saveProfile({ theme: (st.prof && st.prof.theme) === 'light' ? 'dark' : 'light' }); return themeBtn();
+    case 'clearhours': return setItemHours(st.sheet.id, 0);
     case 'signout': closeSheet(); LS.set('accord.cache', null); await st.sb.auth.signOut(); return;
   }
 }));
@@ -1025,6 +1066,7 @@ function handleForm(f) {
         if (!custom.top.length && !custom.heart.length && !custom.base.length) throw new Error('Add at least a few notes so Accord can match and layer it.');
         await addItem({ src: 'custom', name: fd.name.trim(), brand: (fd.brand || '').trim(), custom }); return closeSheet();
       }
+      if (kind === 'hours') { const h = Math.round(parseFloat(fd.hours) * 2) / 2; if (!(h >= .5 && h <= 48)) throw new Error('Enter the hours, from 0.5 to 48.'); await setItemHours(f.dataset.id, h); return toast('Saved. Accord will use this for layering.'); }
       if (kind === 'newpass') { const { error } = await st.sb.auth.updateUser({ password: fd.pw }); if (error) throw error; closeSheet(); return toast('Password updated'); }
     } finally { delete f.dataset.busy; if (btn && btn.isConnected) btn.disabled = false; }
   });
