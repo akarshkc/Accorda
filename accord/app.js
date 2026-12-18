@@ -1,0 +1,672 @@
+/* Accord app. Uses engine.js (DB, profile, pair, story, ACC, SNAME, BYID, AUDN) and config.js. */
+const CFG = window.ACCORD_CONFIG || {};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const MEM = {}; // used when the browser blocks storage (private mode)
+const LS = { get(k, d) { try { const v = localStorage.getItem(k); if (v != null) return JSON.parse(v); } catch (e) {} return k in MEM ? MEM[k] : d; }, set(k, v) { MEM[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const YEAR = new Date().getFullYear();
+async function getJSON(u, ms = 8000) { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); try { const r = await fetch(u, { signal: c.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(t); } }
+
+/* ---------- icons ---------- */
+const I = {
+  bottle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="8" width="12" height="13" rx="3"/><path d="M10 8V5.5h4V8M9 3h6v2.5H9z"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>',
+  layer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.5h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.3" r="3.4"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.6 4.2-5.3 7.5-5.3s6.2 1.7 7.5 5.3"/></svg>',
+  out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M10 16l-4-4 4-4M6 12h10"/></svg>',
+  locate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>'
+};
+const SEASON_IC = [
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="10" r="2.2"/><path d="M12 7.8c0-2.5 1-4 0-4.8-1 .8 0 2.3 0 4.8zM14.2 10c2.5 0 4-1 4.8 0-.8 1-2.3 0-4.8 0zM12 12.2c0 2.5-1 4 0 4.8 1-.8 0-2.3 0-4.8zM9.8 10c-2.5 0-4 1-4.8 0 .8-1 2.3 0 4.8 0zM12 17v4"/></svg>',
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg>',
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19C5 10 11 5 19 5c0 8-5 14-14 14zM5 19l7-7"/></svg>',
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></svg>'
+];
+const DAY_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/></svg>';
+const NIGHT_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/></svg>';
+
+/* ---------- state ---------- */
+const st = { sb: null, user: null, prof: null, items: [], tab: 'collection', q: '', fam: 'all', layer: [null, null], wx: null, sheet: null, booting: true };
+
+/* ---------- small helpers ---------- */
+let toastT;
+function toast(msg) { let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); } t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
+const errMsg = e => (e && (e.message || e.error_description)) || 'Something went wrong. Try again.';
+async function guard(fn) { try { await fn(); } catch (e) { console.error(e); toast(errMsg(e)); } }
+const list = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+const ageNow = () => st.prof && st.prof.age ? st.prof.age + (YEAR - (st.prof.age_year || YEAR)) : null;
+const firstName = () => (st.prof && st.prof.name || '').trim().split(/\s+/)[0] || '';
+
+/* ---------- theme ---------- */
+const mq = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const t = (st.prof && st.prof.theme) || LS.get('accord.theme', 'system');
+  const dark = t === 'dark' || (t === 'system' && mq.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name=theme-color]').content = dark ? '#111110' : '#F4F1EB';
+}
+mq.addEventListener && mq.addEventListener('change', applyTheme);
+
+/* ---------- data: Supabase when set up, this device otherwise ---------- */
+const PF = ['name', 'gender', 'age', 'age_year', 'city', 'lat', 'lon', 'suggest', 'theme'];
+async function initBackend() {
+  if (!(CFG.supabaseUrl && CFG.supabaseAnonKey)) return;
+  try {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    st.sb = createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    const { data } = await st.sb.auth.getSession();
+    st.user = data.session ? data.session.user : null;
+    st.sb.auth.onAuthStateChange((ev, ses) => {
+      const was = st.user && st.user.id; st.user = ses ? ses.user : null;
+      if (ev === 'PASSWORD_RECOVERY') { openSheet({ kind: 'newpass' }); return; }
+      if ((st.user && st.user.id) !== was) start();
+    });
+  } catch (e) { console.warn('Sign-in service unavailable', e); st.sb = null; st.sbDown = true; }
+}
+async function loadData() {
+  if (st.sb) {
+    if (!st.user) { st.prof = null; st.items = []; return; }
+    const [p, c] = await Promise.all([
+      st.sb.from('profiles').select('*').eq('id', st.user.id).maybeSingle(),
+      st.sb.from('collection').select('*').order('added_at', { ascending: false })
+    ]);
+    if (p.error) throw p.error; if (c.error) throw c.error;
+    st.prof = p.data; st.items = c.data || [];
+    LS.set('accord.cache', { uid: st.user.id, prof: st.prof, items: st.items });
+  } else {
+    st.prof = LS.get('accord.profile', null); st.items = LS.get('accord.items', []);
+  }
+}
+async function saveProfile(patch) {
+  const p = { ...(st.prof || {}), ...patch };
+  if (st.sb) {
+    const row = { id: st.user.id, updated_at: new Date().toISOString() }; PF.forEach(k => { if (p[k] !== undefined) row[k] = p[k]; });
+    const { error } = await st.sb.from('profiles').upsert(row); if (error) throw error;
+  } else LS.set('accord.profile', p);
+  st.prof = p; LS.set('accord.theme', p.theme || 'system'); applyTheme(); cacheNow();
+}
+function cacheNow() { if (st.sb && st.user) LS.set('accord.cache', { uid: st.user.id, prof: st.prof, items: st.items }); }
+function owned(x) {
+  const k = norm((x.name || '') + ' ' + (x.brand || ''));
+  return st.items.find(it => (x.pid && it.pid === x.pid && it.src === x.src) || norm(it.name + ' ' + (it.brand || '')) === k) || null;
+}
+async function addItem(x) {
+  if (owned(x)) { toast('Already in your collection'); return; }
+  const row = { pid: x.pid || null, src: x.src, name: x.name, brand: x.brand || null, custom: x.custom || null };
+  if (st.sb) {
+    const { data, error } = await st.sb.from('collection').insert(row).select().single(); if (error) throw error;
+    st.items.unshift(data);
+  } else {
+    row.id = 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); row.added_at = new Date().toISOString();
+    st.items.unshift(row); LS.set('accord.items', st.items);
+  }
+  cacheNow(); toast(x.name + ' added to your collection'); render(); if (st.sheet) renderSheet();
+}
+async function removeItem(id) {
+  if (st.sb) { const { error } = await st.sb.from('collection').delete().eq('id', id); if (error) throw error; }
+  st.items = st.items.filter(x => x.id !== id); if (!st.sb) LS.set('accord.items', st.items);
+  st.layer = st.layer.map(r => r && r.id === id ? null : r);
+  cacheNow(); toast('Removed from your collection'); render();
+}
+
+/* ---------- OurScent (through our server function; shown per request, not stored) ---------- */
+let osActive = 0; const osQ = [];
+const osSlot = () => new Promise(r => { if (osActive < 3) { osActive++; r(); } else osQ.push(r); });
+const osFree = () => { const n = osQ.shift(); if (n) n(); else osActive--; };
+async function os(action, params = {}, body, type) {
+  await osSlot();
+  try {
+    const u = new URL(CFG.apiBase || '/api/ourscent', location.href);
+    u.searchParams.set('action', action); Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v));
+    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), body ? 25000 : 15000);
+    const r = await fetch(u, body ? { method: 'POST', body, headers: { 'Content-Type': type || 'image/jpeg' }, signal: ac.signal } : { signal: ac.signal }).finally(() => clearTimeout(tm));
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || 'HTTP ' + r.status); e.code = j.error; e.status = r.status; throw e; }
+    return j;
+  } finally { osFree(); }
+}
+const arrFrom = j => Array.isArray(j) ? j : (j && (j.results || j.items || j.perfumes || j.data || j.candidates)) || [];
+const imgUrl = o => {
+  if (typeof o === 'string') return /^https:\/\//i.test(o) ? o : null;
+  if (Array.isArray(o)) { for (const v of o) { const z = imgUrl(v); if (z) return z; } return null; }
+  if (!o || typeof o !== 'object') return null;
+  for (const k of ['w800', 'w400', 'url', 'original', 'src', 'image_url', 'thumbnail_url', 'thumb', 'bottle']) { const z = imgUrl(o[k]); if (z) return z; }
+  return null;
+};
+const stripBrand = (name, brand) => { let n = String(name || '').trim(); const b = String(brand || '').trim(); if (b && n.toLowerCase().endsWith(' ' + b.toLowerCase())) n = n.slice(0, -b.length - 1).trim(); return n; };
+const brandOf = x => (x && x.brand && (x.brand.name || x.brand)) || '';
+const hitFrom = x => { const brand = String(brandOf(x)); return { id: x.id || x.perfume_id, name: stripBrand(x.name, brand), brand, year: x.year || '', conc: x.concentration || '', img: imgUrl(x.thumbnail_url || x.image || x.images), score: x.score }; };
+const OS_SEARCH = new Map(), OS_REC = new Map(), OS_MATCH = new Map(), PENDING = new Map();
+const once = (key, fn) => { if (PENDING.has(key)) return PENDING.get(key); const p = fn().finally(() => PENDING.delete(key)); PENDING.set(key, p); return p; };
+async function osSearch(q) {
+  const k = norm(q); if (OS_SEARCH.has(k)) return OS_SEARCH.get(k);
+  return once('s:' + k, async () => { const j = await os('search', { q }); const h = arrFrom(j).map(hitFrom).filter(h => h.id && h.name); OS_SEARCH.set(k, h); return h; });
+}
+const credOf = im => { if (!im || typeof im !== 'object') return ''; const a = im.attribution || im.credit || im.author || ''; const l = im.license || im.licence || ''; return [a, l].filter(Boolean).join(', '); };
+const layerOf = n => { const l = String(n.layer || n.level || n.position || n.tier || n.type || '').toLowerCase(); return /^(top|head|t$)/.test(l) ? 'top' : /^(base|bottom|b$)/.test(l) ? 'base' : 'heart'; };
+function recNotes(rec) {
+  let N = rec.notes || rec.pyramid || {}; const g = { top: [], heart: [], base: [] };
+  if (Array.isArray(N)) N.forEach(n => g[layerOf(n)].push(n));
+  else { g.top = N.top || N.head || []; g.heart = N.heart || N.middle || N.mid || []; g.base = N.base || N.bottom || []; }
+  const m = a => (Array.isArray(a) ? a : []).map(n => typeof n === 'string' ? { name: n } : { name: n.name || n.name_en || n.label || '', img: imgUrl(n.image || n.thumb || n.image_url), credit: credOf(n.image) }).filter(n => n.name);
+  return { top: m(g.top), heart: m(g.heart), base: m(g.base) };
+}
+function recAccords(rec) {
+  const a = Array.isArray(rec.accords) ? rec.accords : []; if (!a.length) return null;
+  const rows = a.map((x, i) => typeof x === 'string' ? { name: x, w: 1 - i * .1 } : { name: x.name || x.label || x.accord || '', w: +(x.strength ?? x.score ?? x.percent ?? x.value ?? x.weight ?? (1 - i * .1)) }).filter(x => x.name);
+  const mx = Math.max(...rows.map(r => r.w), 1e-6); return rows.slice(0, 8).map(r => ({ name: r.name, w: Math.max(.18, r.w / mx) }));
+}
+function recToP(rec) {
+  const brand = String(brandOf(rec)); const nn = recNotes(rec); const g = String(rec.gender || '').toLowerCase();
+  return { id: 'os:' + rec.id, osid: rec.id, src: 'os', name: stripBrand(rec.name, brand), brand, year: rec.year || '', conc: rec.concentration || '',
+    top: nn.top.map(n => n.name), heart: nn.heart.map(n => n.name), base: nn.base.map(n => n.name), noteMeta: nn, accords: recAccords(rec),
+    img: imgUrl((rec.images && (rec.images.bottle || rec.images)) || rec.thumbnail_url), aud: /wom|fem/.test(g) ? 'f' : /^men|male/.test(g) ? 'm' : 'u' };
+}
+async function osRecord(id) {
+  if (OS_REC.has(id)) return OS_REC.get(id);
+  return once('r:' + id, async () => { const rec = await os('perfume', { id }); const p = recToP({ id, ...rec }); OS_REC.set(id, p); return p; });
+}
+const OS_CONC = /\b(eau de parfum|eau de toilette|eau de cologne|extrait de parfum|edp|edt|parfum|extrait|intense)\b/g;
+const osCore = s => norm(s).replace(OS_CONC, ' ').replace(/\s+/g, ' ').trim();
+function bestMatch(list, p) {
+  const b = norm(p.brand || ''), n = norm(p.name), c = osCore(p.name);
+  const r = list.map(x => { const xb = norm(x.brand), xn = norm(x.name); let s = (!b || xb === b || xb.includes(b) || b.includes(xb)) ? 8 : 0; if (xn === n) s += 20; else if (c && osCore(xn) === c) s += 12; return { x, s }; }).sort((a, b) => b.s - a.s)[0];
+  return r && r.s >= 20 ? r.x : null;
+}
+async function osMatch(p) {
+  if (OS_MATCH.has(p.id)) return OS_MATCH.get(p.id);
+  return once('m:' + p.id, async () => { let m = null; try { m = bestMatch(await osSearch(((p.brand || '') + ' ' + p.name).trim()), p); } catch (e) { return null; } OS_MATCH.set(p.id, m); return m; });
+}
+function exactDB(h) { const n = osCore(h.name), b = norm(h.brand).split(' ')[0]; return DB.find(p => osCore(p.name) === n && norm(p.brand).split(' ')[0] === b) || null; }
+
+/* ---------- perfumes behind collection items ---------- */
+const REG = new Map(); // id -> perfume, for image loading
+function pOfItem(it) {
+  let p;
+  if (it.src === 'db' && BYID[it.pid]) p = BYID[it.pid];
+  else if (it.src === 'custom') { const c = it.custom || {}; p = { id: 'c:' + it.id, src: 'u', name: it.name, brand: it.brand || '', conc: c.conc || '', year: c.year || '', top: c.top || [], heart: c.heart || [], base: c.base || [], aud: 'u' }; }
+  else { p = OS_REC.get(it.pid); if (!p) { p = { id: 'os:' + it.pid, osid: it.pid, src: 'os', name: it.name, brand: it.brand || '', conc: '', top: [], heart: [], base: [], aud: 'u', loading: true }; loadRec(it.pid); } }
+  REG.set(p.id, p); return p;
+}
+function loadRec(id) { if (OS_REC.has(id) || PENDING.has('r:' + id)) return; osRecord(id).then(() => { render(); if (st.sheet) renderSheet(); }).catch(() => {}); }
+const col = () => st.items.map(it => ({ it, p: pOfItem(it) }));
+const hasNotes = p => p.top.length + p.heart.length + p.base.length > 0;
+
+/* ---------- bottle photos ---------- */
+const IMG = new Map(); // perfume id -> url or null
+const ph = p => `<span class="ph">${esc((p.brand || p.name || '?').trim()[0] || '?')}<small>${esc((p.brand || '').slice(0, 18))}</small></span>`;
+const imgTag = (u, p) => `<img src="${esc(u)}" alt="${esc(p.name)} bottle" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ph',textContent:'·'}))">`;
+function mount(p, cls = '') { REG.set(p.id, p); const u = p.img || IMG.get(p.id); return `<div class="mount ${cls}" data-mount="${esc(p.id)}">${u ? imgTag(u, p) : ph(p)}</div>`; }
+async function findImg(p) {
+  if (p.img || IMG.has(p.id)) return p.img || IMG.get(p.id);
+  let u = null;
+  try {
+    if (p.osid) u = (await osRecord(p.osid)).img;
+    else { const m = await osMatch(p); u = m && m.img; }
+  } catch (e) { return null; }
+  IMG.set(p.id, u || null); return u;
+}
+const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return; io.unobserve(e.target); const id = e.target.dataset.mount; const p = REG.get(id); if (!p) return;
+  findImg(p).then(u => { if (u) document.querySelectorAll(`[data-mount="${CSS.escape(id)}"]`).forEach(el => { if (!el.querySelector('img')) el.innerHTML = imgTag(u, p); }); });
+}), { rootMargin: '300px' }) : null;
+function watchImgs(root) { if (io) root.querySelectorAll('.mount[data-mount]').forEach(el => { if (!el.querySelector('img') && !IMG.has(el.dataset.mount)) io.observe(el); }); }
+
+/* ---------- weather (Open-Meteo, free) ---------- */
+const WMO = c => c === 0 ? 'Clear' : c <= 3 ? 'Partly cloudy' : c <= 48 ? 'Foggy' : c <= 57 ? 'Drizzle' : c <= 67 ? 'Rain' : c <= 77 ? 'Snow' : c <= 82 ? 'Showers' : 'Thunderstorms';
+const curSeason = () => { const m = new Date().getMonth(); return m >= 2 && m <= 4 ? 0 : m >= 5 && m <= 7 ? 1 : m >= 8 && m <= 10 ? 2 : 3; };
+async function loadWeather(force) {
+  const p = st.prof; if (!p || p.lat == null) return;
+  const c = LS.get('accord.wx', null);
+  if (!force && c && c.lat === p.lat && c.lon === p.lon && Date.now() - c.at < 30 * 60e3) { st.wx = c; return; }
+  try {
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code&timezone=auto`;
+    const j = await getJSON(u); const x = j.current;
+    st.wx = { lat: p.lat, lon: p.lon, at: Date.now(), temp: Math.round(x.temperature_2m), feels: Math.round(x.apparent_temperature), hum: x.relative_humidity_2m, day: !!x.is_day, code: x.weather_code };
+    LS.set('accord.wx', st.wx); render(); if (st.sheet) renderSheet();
+  } catch (e) { console.warn('weather', e); }
+}
+const tod = () => st.wx ? (st.wx.day ? 'day' : 'night') : (h => h >= 6 && h < 18 ? 'day' : 'night')(new Date().getHours());
+function wxWeights() { if (!st.wx) { const w = [0, 0, 0, 0]; w[curSeason()] = 1; return w; } const t = st.wx.feels; return t >= 30 ? [.2, 1, 0, 0] : t >= 25 ? [.5, .8, .1, 0] : t >= 20 ? [1, .4, .4, 0] : t >= 15 ? [.5, 0, 1, .3] : t >= 8 ? [.1, 0, .7, 1] : [0, 0, .3, 1]; }
+function fitNow(p) {
+  const P = profile(p); const w = wxWeights(); let f = w.reduce((s, x, i) => s + x * P.seas[i], 0) / w.reduce((s, x) => s + x, 0);
+  if (st.wx && st.wx.hum > 70 && st.wx.feels > 24) f -= .3 * Math.max(0, P.heavy - .5) + .2 * (P.v.gourmand || 0);
+  f *= tod() === 'day' ? .5 + P.day : 1.5 - P.day; return f;
+}
+function fitWord(p) {
+  const P = profile(p), f = fitNow(p), t = st.wx ? st.wx.feels : null;
+  const why = t != null && t >= 27 && P.heavy > .62 ? 'too heavy for this heat' : t != null && t >= 27 && st.wx.hum > 70 && (P.v.gourmand || 0) > .18 ? 'sweet notes turn cloying in humidity' : t != null && t < 16 && P.heavy < .32 ? 'too light for the cold' : tod() === 'night' && P.day > .62 ? 'better in daytime' : tod() === 'day' && P.day < .38 ? 'better for the evening' : f >= .58 ? 'suits the weather right now' : 'fine for today';
+  return f >= .58 ? ['Great now', '', why] : f >= .44 ? ['Works today', 'ok', why] : ['Save for later', 'no', why];
+}
+const feelWord = () => { if (!st.wx) return ''; const t = st.wx.feels; return (t >= 32 ? 'Hot' : t >= 27 ? 'Warm' : t >= 21 ? 'Mild' : t >= 15 ? 'Cool' : 'Cold') + (st.wx.hum > 70 && t > 24 ? ' and humid' : '') + (st.wx.day ? ' day' : ' evening'); };
+const wxTip = () => { if (!st.wx) return ''; const t = st.wx.feels; return t >= 28 && st.wx.hum > 70 ? 'Go fresh and light, 1–2 sprays, on clothes rather than hot skin.' : t >= 28 ? 'Fresh and woody scents last best; reapply at midday.' : t >= 20 ? 'Almost anything works; medium scents shine at 2–3 sprays.' : t >= 12 ? 'Warm, spicy and woody scents bloom in cool air.' : 'Rich amber, vanilla, oud and leather come through best.'; };
+
+/* ---------- what suits this person ---------- */
+function audOk(p) { const s = (st.prof && st.prof.suggest) || 'a'; return s === 'a' || p.aud === 'u' || p.aud === s; }
+function ageFit(p) {
+  const a = ageNow(); if (!a) return 0; const v = profile(p).v; const g = k => v[k] || 0;
+  if (a < 25) return (g('fresh') + g('fruity') + g('citrus') + g('gourmand')) * .6 - (g('oud') + g('leather') + g('smoky')) * .5;
+  if (a >= 40) return (g('woody') + g('leather') + g('amber') + g('aromatic') + g('earthy')) * .5 - (g('fruity') + g('gourmand')) * .5;
+  return (g('woody') + g('freshspice') + g('aromatic')) * .25;
+}
+function picksForMe(n) {
+  const S = col().map(x => x.p).filter(hasNotes);
+  return DB.filter(q => !owned({ pid: q.id, src: 'db', name: q.name, brand: q.brand }) && audOk(q) && !S.some(p => cos(profile(p).v, profile(q).v) > .9)).map(q => {
+    let k = 40, why;
+    if (S.length) {
+      const sc = S.map(p => ({ p, r: pair(q, p) })).sort((x, y) => y.r.raw - x.r.raw);
+      k = (sc[0].r.raw + (sc[1] ? sc[1].r.raw : sc[0].r.raw)) / 2;
+      const cover = {}; S.forEach(p => Object.entries(profile(p).v).forEach(([a, x]) => cover[a] = Math.max(cover[a] || 0, x)));
+      const gaps = profile(q).dom.slice(0, 3).filter(([a, x]) => x > .12 && (cover[a] || 0) < .08).map(([a]) => ACC[a][0].toLowerCase());
+      k += gaps.length * 6; why = gaps.length ? 'Adds ' + list(gaps) + ' to your collection' : 'Layers well with ' + sc[0].p.name;
+    } else why = profile(q).dom.slice(0, 2).map(([a]) => ACC[a][0]).join(' · ');
+    k += fitNow(q) * 14 + ageFit(q) * 20;
+    return { q, k, why };
+  }).sort((a, b) => b.k - a.k).slice(0, n);
+}
+
+/* ---------- search (instant list + live worldwide) ---------- */
+const ALIAS = { jpg: 'jean paul gaultier', ysl: 'yves saint laurent', tf: 'tom ford', ck: 'calvin klein', mfk: 'maison francis kurkdjian', pdm: 'parfums de marly', adg: 'acqua di gio', br540: 'baccarat rouge 540', cdg: 'comme des garcons', dg: 'dolce gabbana', nr: 'narciso rodriguez', edp: '', edt: '', perfume: '', parfum: '' };
+const lev = (a, b) => { if (Math.abs(a.length - b.length) > 2) return 9; let p = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[b.length]; };
+const qTokens = q => norm(q).split(' ').flatMap(t => t in ALIAS ? (ALIAS[t] ? ALIAS[t].split(' ') : []) : [t]).filter(Boolean);
+const expandQ = q => qTokens(q).join(' ');
+function localSearch(q) {
+  const ts = qTokens(q); if (!ts.length) return [];
+  return DB.map(p => {
+    const toks = norm(p.name + ' ' + p.brand).split(' '); const pairs = toks.slice(1).map((t, i) => toks[i] + t);
+    let s = 0, miss = 0; ts.forEach(t => { const hit = toks.some(k => k === t || (t.length >= 2 && k.startsWith(t)) || (t.length >= 4 && lev(t, k) <= (t.length >= 7 ? 2 : 1))) || pairs.some(k => k === t || (t.length >= 5 && lev(t, k) <= 2)); hit ? s++ : miss++; });
+    return { p, s, miss };
+  }).filter(r => r.s && !r.miss).sort((a, b) => b.s - a.s).slice(0, 8).map(r => r.p);
+}
+let qTimer, wState = {};
+function onSearch(q) {
+  st.q = q; clearTimeout(qTimer); renderResults();
+  const k = norm(expandQ(q)); if (k.length < 2 || OS_SEARCH.has(k)) return;
+  qTimer = setTimeout(async () => {
+    wState[k] = 'loading'; renderResults();
+    try { await osSearch(expandQ(q)); wState[k] = 'ok'; } catch (e) { wState[k] = 'err'; }
+    if (norm(expandQ(st.q)) === k) renderResults();
+  }, 550);
+}
+
+/* ---------- rendering: shell ---------- */
+const TABS = [['collection', 'Collection', I.bottle], ['discover', 'Discover', I.search], ['layer', 'Layer', I.layer]];
+function shell() {
+  const city = st.prof && st.prof.city ? st.prof.city.split(',')[0] : 'Set city';
+  const init = (firstName()[0] || (st.user && st.user.email || 'A')[0] || 'A').toUpperCase();
+  $('#app').innerHTML = `
+  <header class="top"><div class="wrap"><div class="brand">Accord<i>.</i></div>
+   <button class="chipbtn" data-act="city" aria-label="Change city">${I.pin}<span>${esc(city)}</span></button>
+   <button class="avatar" data-act="profile" aria-label="Your profile">${esc(init)}</button></div></header>
+  <main><div class="wrap" id="view"></div></main>
+  <div class="tabs"><nav aria-label="Sections">${TABS.map(([k, l, ic]) => `<button data-tab="${k}" ${st.tab === k ? 'aria-current="page"' : ''}>${ic}<span>${l}</span></button>`).join('')}</nav></div>
+  <div id="sheetRoot"></div>`;
+}
+function render() {
+  if (!$('#view')) return;
+  const v = $('#view'); const y = scrollY;
+  v.innerHTML = `<section class="view">${st.tab === 'discover' ? viewDiscover() : st.tab === 'layer' ? viewLayer() : viewCollection()}</section>`;
+  document.querySelectorAll('.tabs button').forEach(b => { if (b.dataset.tab === st.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  scrollTo(0, y); watchImgs(v);
+  if (st.tab === 'discover') { const i = $('#q'); if (i && st.focusQ) { i.focus(); st.focusQ = false; } }
+}
+function go(tab) { st.tab = tab; history.replaceState(null, '', '#' + tab); scrollTo(0, 0); render(); }
+
+/* ---------- Collection ---------- */
+function viewCollection() {
+  const C = col(); const name = firstName();
+  const greet = (h => h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening')(new Date().getHours());
+  let html = `<div class="vh"><p class="eyebrow">${greet}${name ? ', ' + esc(name) : ''}</p><h1>Your collection</h1></div>`;
+  if (st.wx) html += `<div class="wx"><div class="t">${st.wx.feels}°</div><div class="d"><b>${esc((st.prof.city || '').split(',')[0])} · ${esc(feelWord())}</b><span>${esc(WMO(st.wx.code))}, ${st.wx.temp}° (feels ${st.wx.feels}°), humidity ${st.wx.hum}%. ${esc(wxTip())}</span></div></div>`;
+  else if (st.prof && st.prof.lat == null) html += `<button class="wx" data-act="city" style="width:100%;text-align:left"><div class="d"><b>${st.prof.city ? 'Getting the weather for ' + esc(st.prof.city.split(',')[0]) + '…' : 'Add your city'}</b><span>${st.prof.city ? 'If this doesn\'t update, tap to choose your city again.' : 'Accord picks what to wear from the live weather where you are.'}</span></div></button>`;
+  const ready = C.filter(x => hasNotes(x.p));
+  if (ready.length >= 2) {
+    const best = ready.map(x => ({ ...x, f: fitNow(x.p) })).sort((a, b) => b.f - a.f).slice(0, Math.min(4, ready.length));
+    html += `<div class="sh"><h2>Wear today</h2><span class="mute">${st.wx ? 'for the weather now' : 'for the season'}</span></div>
+    <div class="picks">${best.map(x => { const [w, c] = fitWord(x.p); return `<button class="pick" data-item="${esc(x.it.id)}">${mount(x.p)}<b>${esc(x.p.name)}</b><span class="tag ${c}">${w}</span></button>`; }).join('')}</div>`;
+  }
+  if (!C.length) return html + `<div class="empty"><h3>Start your collection</h3><p class="mute">Add the perfumes you own. Accord will tell you what to wear today and what layers well.</p>
+   <div class="stack"><button class="btn p full" data-act="add-search">${I.search} Search for a perfume</button><button class="btn full" data-act="scan">${I.camera} Scan a bottle</button><button class="btn full" data-act="manual">${I.pen} Add by hand</button></div></div>`;
+  html += `<div class="sh"><h2>All perfumes</h2><span class="mute">${C.length} ${C.length === 1 ? 'bottle' : 'bottles'}</span></div>
+  <div class="grid"><button class="card addcard" data-act="add"><div class="mount">${I.plus}<span>Add a perfume</span></div></button>
+  ${C.map(x => `<button class="card" data-item="${esc(x.it.id)}">${mount(x.p)}<b>${esc(x.p.name)}</b><span>${esc(x.p.brand)}</span></button>`).join('')}</div>`;
+  return html;
+}
+
+/* ---------- Discover ---------- */
+function viewDiscover() {
+  return `<div class="vh"><h1>Discover</h1><p>Search any perfume in the world, or scan a bottle.</p></div>
+  <div class="search">${I.search}<input id="q" class="in" type="search" placeholder="Try “JPG Ultra Male” or “Tom Ford”" value="${esc(st.q)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search perfumes">
+   <button class="scan" data-act="scan" aria-label="Scan a bottle">${I.camera}</button></div>
+  <div id="results">${resultsHTML()}</div>`;
+}
+function rowFor(p, ref, sub) {
+  const own = owned(p.osid ? { pid: p.osid, src: 'os', name: p.name, brand: p.brand } : { pid: p.id, src: 'db', name: p.name, brand: p.brand });
+  return `<div class="r">${mount(p)}<button class="txt" data-open="${esc(ref)}"><b>${esc(p.name)}</b><span>${esc(sub)}</span></button>${own ? '<span class="owned">Owned</span>' : `<button class="iconbtn" data-add="${esc(ref)}" aria-label="Add ${esc(p.name)}">${I.plus}</button>`}</div>`;
+}
+const HITS = new Map();
+function hitP(h) { const d = exactDB(h); if (d) { if (h.img && !IMG.get(d.id)) IMG.set(d.id, h.img); return { p: d, ref: 'db:' + d.id }; } const p = OS_REC.get(h.id) || { id: 'os:' + h.id, osid: h.id, src: 'os', name: h.name, brand: h.brand, conc: h.conc, year: h.year, img: h.img, top: [], heart: [], base: [], aud: 'u' }; HITS.set(h.id, h); return { p, ref: 'os:' + h.id }; }
+function resultsHTML() {
+  const q = st.q.trim();
+  if (q.length < 2) {
+    const P = picksForMe(8);
+    const fams = [['all', 'All'], ['citrus', 'Citrus'], ['fresh', 'Fresh'], ['aromatic', 'Aromatic'], ['floral', 'Floral'], ['woody', 'Woody'], ['warmspice', 'Spicy'], ['gourmand', 'Sweet'], ['amber', 'Amber'], ['leather', 'Leather'], ['oud', 'Oud']];
+    const browse = DB.filter(audOk).filter(p => st.fam === 'all' || profile(p).dom.slice(0, 2).some(([k]) => k === st.fam));
+    return `<div class="sh"><h2>Picked for you</h2><span class="mute">${ageNow() ? 'your age, ' : ''}weather${st.items.length ? ', collection' : ''}</span></div>
+    <div class="picks">${P.map(x => `<button class="pick" data-open="db:${esc(x.q.id)}">${mount(x.q)}<b>${esc(x.q.name)}</b><span>${esc(x.why)}</span></button>`).join('')}</div>
+    <div class="sh"><h2>Browse</h2></div>
+    <div class="chips">${fams.map(([k, l]) => `<button data-fam="${k}" aria-pressed="${st.fam === k}">${l}</button>`).join('')}</div>
+    <div class="grid">${browse.map(p => `<button class="card" data-open="db:${esc(p.id)}">${mount(p)}<b>${esc(p.name)}</b><span>${esc(p.brand)}</span></button>`).join('')}</div>`;
+  }
+  const k = norm(expandQ(q)); const hits = OS_SEARCH.get(k) || [];
+  const rows = []; const seen = new Set();
+  hits.forEach(h => { const { p, ref } = hitP(h); if (seen.has(ref)) return; seen.add(ref); rows.push(rowFor(p, ref, [p.brand, p.conc, p.year].filter(Boolean).join(' · '))); });
+  localSearch(q).forEach(p => { const ref = 'db:' + p.id; if (seen.has(ref)) return; seen.add(ref); rows.push(rowFor(p, ref, [p.brand, p.conc, p.year].filter(Boolean).join(' · '))); });
+  const s = wState[k];
+  let tail = '';
+  if (!OS_SEARCH.has(k) && s !== 'err') tail = `<div class="r"><span class="spin"></span><span class="mute small">Searching perfumes worldwide…</span></div>`;
+  else if (s === 'err') tail = `<div class="r"><span class="mute small" style="flex:1">Worldwide search isn't available right now.</span><button class="btn sm" data-act="retry">Try again</button></div>`;
+  if (!rows.length && OS_SEARCH.has(k)) tail = `<div class="r"><span class="mute small">No perfume found for “${esc(q)}”. Check the spelling, or add it by hand.</span></div>`;
+  return `<div class="rows">${rows.join('')}${tail}<div class="r"><button class="txt" data-act="manual"><b>Can't find it?</b><span>Add it with your own notes</span></button></div></div>`;
+}
+function renderResults() { const r = $('#results'); if (r) { r.innerHTML = resultsHTML(); watchImgs(r); } }
+
+/* ---------- Layer ---------- */
+function viewLayer() {
+  const C = col().filter(x => hasNotes(x.p));
+  let html = `<div class="vh"><h1>Layer</h1><p>Pick two from your collection to see how they blend.</p></div>`;
+  if (C.length < 2) return html + `<div class="empty"><h3>Add two perfumes first</h3><p class="mute">Layering works with the perfumes you own.</p><div class="stack"><button class="btn p full" data-act="add">${I.plus} Add a perfume</button></div></div>`;
+  const [a, b] = st.layer.map(it => it && C.find(x => x.it.id === it.id));
+  const slot = (x, i) => x ? `<button class="slot" data-slot="${i}">${mount(x.p)}<b>${esc(x.p.name)}</b><span class="mute small">Change</span></button>` : `<button class="slot emptyslot" data-slot="${i}">${I.plus}<span>Choose a perfume</span></button>`;
+  html += `<div class="slots">${slot(a, 0)}<span class="plus">+</span>${slot(b, 1)}</div>`;
+  if (a && b) {
+    const r = pair(a.p, b.p), s = story(a.p, b.p);
+    html += `<div class="result"><div class="ring"><span class="n" style="color:${r.verdict[1]}">${r.s}</span><div><b>${r.verdict[0]}</b><span class="mute small">out of 100</span></div></div>
+    <ul class="why">${r.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul><div class="how">${esc(r.how)}</div>
+    <h3 style="font-size:22px;margin-bottom:12px">How it will smell</h3>
+    <ol class="tl">${s.steps.map(([t, w, d]) => `<li><b>${t}</b><small>${w}</small><p>${esc(d)}</p></li>`).join('')}</ol><p class="overall">${esc(s.overall)}</p></div>`;
+  }
+  const pairs = []; for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) pairs.push({ a: C[i], b: C[j], r: pair(C[i].p, C[j].p) });
+  pairs.sort((x, y) => y.r.raw - x.r.raw);
+  html += `<div class="blk"><h3>Best pairs you own</h3>${pairs.slice(0, 5).map(x => `<button class="pairrow" data-pair="${esc(x.a.it.id)}|${esc(x.b.it.id)}">${mount(x.a.p)}<div class="txt"><b>${esc(x.a.p.name)} + ${esc(x.b.p.name)}</b><span>${esc(x.r.verdict[0])}</span></div><span class="score">${x.r.s}</span></button>`).join('')}</div>`;
+  return html;
+}
+
+/* ---------- sheets ---------- */
+function openSheet(s) { st.sheet = s; renderSheet(); document.body.style.overflow = 'hidden'; }
+function closeSheet() { st.sheet = null; const r = $('#sheetRoot'); if (r) r.innerHTML = ''; document.body.style.overflow = ''; }
+function renderSheet() {
+  const r = $('#sheetRoot'); if (!r || !st.sheet) return;
+  const s = st.sheet; const keepY = r.querySelector('.panel') ? r.querySelector('.panel').scrollTop : 0;
+  const body = s.kind === 'perfume' ? sheetPerfume(s) : s.kind === 'add' ? sheetAdd() : s.kind === 'manual' ? sheetManual() : s.kind === 'scan' ? sheetScan(s) : s.kind === 'profile' ? sheetProfile() : s.kind === 'city' ? sheetCity(s) : s.kind === 'pick' ? sheetPick(s) : s.kind === 'newpass' ? sheetNewPass() : '';
+  r.innerHTML = `<div class="sheet" data-backdrop><div class="panel" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;
+  r.querySelector('.panel').scrollTop = keepY; watchImgs(r);
+}
+const head = (t, sub) => `<div class="sheethead"><div><h2>${t}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>`;
+
+function resolveRef(ref) {
+  const [kind, id] = [ref.slice(0, ref.indexOf(':')), ref.slice(ref.indexOf(':') + 1)];
+  if (kind === 'item') { const it = st.items.find(x => x.id === id); return it ? { p: pOfItem(it), it } : null; }
+  if (kind === 'db') { const p = BYID[id]; return p ? { p, it: owned({ pid: id, src: 'db', name: p.name, brand: p.brand }) } : null; }
+  if (kind === 'os') {
+    let p = OS_REC.get(id); if (!p) { const h = HITS.get(id) || {}; p = { id: 'os:' + id, osid: id, src: 'os', name: h.name || '', brand: h.brand || '', conc: h.conc || '', year: h.year || '', img: h.img, top: [], heart: [], base: [], aud: 'u', loading: true }; loadRec(id); }
+    return { p, it: owned({ pid: id, src: 'os', name: p.name, brand: p.brand }) };
+  }
+  return null;
+}
+const ACC_COL = name => { const s = String(name).toLowerCase(); const hit = RULES.find(r => r[1].test(s)); const key = hit ? hit[0] : Object.keys(ACC).find(k => ACC[k][0].toLowerCase().includes(s.split(' ')[0])); return key ? ACC[key][1] : 'var(--accent)'; };
+function sheetPerfume(s) {
+  const R = resolveRef(s.ref); if (!R) return head('Not found');
+  const { p, it } = R; const P = hasNotes(p) ? profile(p) : null;
+  // A perfume from our list: fetch its OurScent record for note photos (shown per visit, not stored).
+  let rec = p.osid ? OS_REC.get(p.osid) : null;
+  if (!p.osid && !String(p.id).startsWith('c:')) { const m = OS_MATCH.get(p.id); if (m) { rec = OS_REC.get(m.id); if (!rec) loadRec(m.id); } else if (!OS_MATCH.has(p.id)) osMatch(p).then(m2 => { if (m2) loadRec(m2.id); }); }
+  const meta = rec && rec.noteMeta; const img = p.img || (rec && rec.img) || IMG.get(p.id);
+  const pp = img ? { ...p, img } : p;
+  let h = `<div style="display:flex;justify-content:flex-end;margin-bottom:-36px;position:relative;z-index:2"><button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>
+  <div class="hero">${mount(pp)}</div><div class="ptitle"><p class="eyebrow">${esc(p.brand)}</p><h2>${esc(p.name)}</h2><p>${esc([p.conc, p.year, AUDN[p.aud] || ''].filter(Boolean).join(' · '))}</p></div>
+  <div class="acts">${it ? `<button class="btn" data-remove="${esc(it.id)}">Remove from collection</button>` : `<button class="btn a" data-add="${esc(s.ref)}">${I.plus} Add to collection</button>`}</div>`;
+  if (!P) return h + (p.loading ? `<div class="blk"><div class="r" style="padding:0"><span class="spin"></span><span class="mute small">Loading notes…</span></div></div>` : `<p class="mute">No notes for this perfume yet.</p>`);
+  const acc = (rec && rec.accords) || p.accords || P.dom.slice(0, 7).map(([k, x]) => ({ name: ACC[k][0], w: x / P.dom[0][1], c: ACC[k][1] }));
+  h += `<div class="blk"><h3>Main accords</h3><div class="acc">${acc.map(a => `<div style="width:${Math.round(a.w * 100)}%;background:${a.c || ACC_COL(a.name)}">${esc(a.name)}</div>`).join('')}</div></div>`;
+  const smx = Math.max(...P.seas, .01), dn = Math.max(P.day, 1 - P.day, .01);
+  const wear = [['Spring', SEASON_IC[0], P.seas[0] / smx], ['Summer', SEASON_IC[1], P.seas[1] / smx], ['Autumn', SEASON_IC[2], P.seas[2] / smx], ['Winter', SEASON_IC[3], P.seas[3] / smx], ['Day', DAY_IC, P.day / dn], ['Night', NIGHT_IC, (1 - P.day) / dn]];
+  const [fw, fc, why] = fitWord(p);
+  h += `<div class="blk"><h3>When to wear</h3><div class="wear">${wear.map(([l, ic, x]) => `<div>${ic}<b>${l}</b><i style="--w:${Math.round(x * 100)}%"></i></div>`).join('')}</div>
+  <p class="nowline"><span class="tag ${fc}">${fw}</span> ${st.wx ? `In ${esc((st.prof.city || '').split(',')[0])} right now: ${esc(why)}.` : esc(why) + '.'}</p></div>`;
+  const T = meta && (meta.top.length + meta.heart.length + meta.base.length) ? meta : { top: p.top.map(n => ({ name: n })), heart: p.heart.map(n => ({ name: n })), base: p.base.map(n => ({ name: n })) };
+  const tile = n => `<div class="nt" title="${esc(n.credit || n.name)}"><div class="ni">${n.img ? `<img src="${esc(n.img)}" alt="${esc(n.name)}" loading="lazy" referrerpolicy="no-referrer">` : `<span>${esc(n.name[0] || '')}</span>`}</div>${esc(n.name)}</div>`;
+  const tiers = [['Top notes', 'first 30 minutes', T.top], ['Heart (middle) notes', '30 minutes to 3 hours', T.heart], ['Base notes', '3 hours on', T.base]].filter(x => x[2].length);
+  const creds = [...new Set([...T.top, ...T.heart, ...T.base].filter(n => n.img && n.credit).map(n => n.name + ': ' + n.credit))];
+  h += `<div class="blk"><h3>Notes</h3>${tiers.map(([t, w, a]) => `<div class="tier"><h4>${t}<small>${w}</small></h4><div class="notes">${a.map(tile).join('')}</div></div>`).join('')}
+  ${creds.length ? `<details class="credits"><summary>Ingredient photo credits</summary>${creds.map(esc).join('<br>')}</details>` : ''}${meta ? '<p class="credits">Notes and photos from OurScent.</p>' : ''}</div>`;
+  const others = col().filter(x => hasNotes(x.p) && x.p.id !== p.id && (!it || x.it.id !== it.id));
+  if (others.length) {
+    const top = others.map(x => ({ x, r: pair(p, x.p) })).sort((a, b) => b.r.raw - a.r.raw).slice(0, 3);
+    h += `<div class="blk"><h3>${it ? 'Layers well with' : 'With your collection'}<small>${it ? 'from what you own' : 'how it pairs with what you own'}</small></h3>
+    ${top.map(({ x, r }) => `<button class="pairrow" ${it ? `data-pair="${esc(it.id)}|${esc(x.it.id)}"` : `data-item="${esc(x.it.id)}"`}>${mount(x.p)}<div class="txt"><b>${esc(x.p.name)}</b><span>${esc(r.verdict[0])}${it ? ' · see the blend' : ''}</span></div><span class="score">${r.s}</span></button>`).join('')}</div>`;
+  } else if (!it) h += `<div class="blk"><p class="mute">Add perfumes to your collection to see how this one pairs with them.</p></div>`;
+  return h;
+}
+function sheetAdd() {
+  return head('Add a perfume', 'Choose how you\'d like to add it.') + `<div class="menu">
+  <button data-act="add-search"><span class="ico">${I.search}</span><span>Search<small>Find any perfume by name or brand</small></span></button>
+  <button data-act="scan"><span class="ico">${I.camera}</span><span>Scan a bottle<small>Take or choose a photo; Accord reads the name</small></span></button>
+  <button data-act="manual"><span class="ico">${I.pen}</span><span>Add by hand<small>Type the name and its notes</small></span></button></div>`;
+}
+function sheetManual() {
+  return head('Add by hand', 'Type the notes from the box or the brand\'s website.') + `<form data-form="manual">
+  <label class="f"><span>Perfume name</span><input class="in" name="name" required maxlength="80" placeholder="e.g. Bleu de Chanel"></label>
+  <div class="row2"><label class="f"><span>Brand</span><input class="in" name="brand" maxlength="60"></label><label class="f"><span>Strength</span><select class="in" name="conc"><option>EDP</option><option>EDT</option><option>Parfum</option><option>Extrait</option><option>Cologne</option><option>Attar</option></select></label></div>
+  <label class="f"><span>Top notes</span><input class="in" name="top" placeholder="Bergamot, Pepper"></label>
+  <label class="f"><span>Heart (middle) notes</span><input class="in" name="heart" placeholder="Lavender, Geranium"></label>
+  <label class="f"><span>Base notes</span><input class="in" name="base" placeholder="Vetiver, Amber"></label>
+  <p class="note">Separate notes with commas.</p><button class="btn p full" type="submit">Add to collection</button></form>`;
+}
+function sheetScan(s) {
+  if (s.state === 'busy') return head('Reading the bottle…') + `<div class="r" style="padding:0"><span class="spin"></span><span class="mute">Matching it against perfumes worldwide.</span></div>`;
+  if (s.state === 'err') return head('Couldn\'t read that photo') + `<p class="mute">${esc(s.msg || 'Try again with the label facing the camera in good light.')}</p><div class="acts"><button class="btn p" data-act="scan">${I.camera} Try another photo</button><button class="btn" data-act="add-search">Search instead</button></div>`;
+  const C = s.cands || [];
+  return head('Is it one of these?', 'Tap the one that matches your bottle.') + `<div class="rows">${C.map(c => { const { p, ref } = hitP(c); return rowFor(p, ref, [p.brand, c.score ? Math.round(c.score * 100) + '% match' : ''].filter(Boolean).join(' · ')); }).join('')}</div>
+  <div class="acts"><button class="btn" data-act="scan">${I.camera} Try another photo</button><button class="btn" data-act="add-search">Search instead</button></div>`;
+}
+function sheetPick(s) {
+  const C = col().filter(x => hasNotes(x.p));
+  return head('Choose a perfume') + `<div class="grid">${C.map(x => `<button class="card" data-pickslot="${s.slot}|${esc(x.it.id)}">${mount(x.p)}<b>${esc(x.p.name)}</b><span>${esc(x.p.brand)}</span></button>`).join('')}</div>`;
+}
+const segs = (name, val, opts) => `<div class="seg" data-seg="${name}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${val === v}">${l}</button>`).join('')}</div>`;
+function profileFields(p) {
+  return `<label class="f"><span>Name <span class="mute">(optional)</span></span><input class="in" name="name" maxlength="40" value="${esc(p.name || '')}" autocomplete="given-name"></label>
+  <div class="f" style="margin-bottom:16px"><span class="fl">I am</span>${segs('gender', p.gender, [['female', 'Female'], ['male', 'Male'], ['other', 'Prefer not to say']])}</div>
+  <label class="f"><span>Age</span><input class="in" name="age" type="number" inputmode="numeric" min="13" max="110" required value="${esc(ageNow() || '')}"></label>
+  <p class="note">Just your age. Accord adds a year for you every year.</p>`;
+}
+function sheetProfile() {
+  const p = st.prof || {};
+  return head('Your profile', st.user ? esc(st.user.email) : 'Saved on this device') + `<form data-form="profile">${profileFields(p)}
+  <div class="f" style="margin-bottom:16px"><span class="fl">Suggest perfumes made for</span>${segs('suggest', p.suggest || 'a', [['a', 'Everyone'], ['f', 'Women + unisex'], ['m', 'Men + unisex']])}</div>
+  <div class="f" style="margin-bottom:16px"><span class="fl">Appearance</span>${segs('theme', p.theme || 'system', [['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']])}</div>
+  <div class="f" style="margin-bottom:20px"><span class="fl">City</span><button type="button" class="btn full" data-act="city" style="justify-content:flex-start">${I.pin} ${esc(p.city || 'Choose your city')}</button></div>
+  <button class="btn p full" type="submit">Save</button></form>
+  <div class="menu" style="margin-top:22px">${st.sb ? `<button data-act="signout"><span class="ico">${I.out}</span><span>Sign out</span></button>` : `<div class="mi"><span class="ico">${I.user}</span><span>Saved on this device<small>Sign-in isn't switched on yet, so your collection stays on this device.</small></span></div>`}</div>`;
+}
+const CITIES = [['Andhra Pradesh', ['Visakhapatnam', 'Vijayawada', 'Amaravati']], ['Assam', ['Guwahati']], ['Bihar', ['Patna']], ['Chandigarh', ['Chandigarh']], ['Chhattisgarh', ['Raipur']], ['Delhi', ['New Delhi']], ['Goa', ['Panaji']], ['Gujarat', ['Ahmedabad', 'Surat', 'Vadodara']], ['Haryana', ['Gurugram', 'Faridabad']], ['Himachal Pradesh', ['Shimla']], ['Jammu and Kashmir', ['Srinagar', 'Jammu']], ['Jharkhand', ['Ranchi']], ['Karnataka', ['Bengaluru', 'Mysuru', 'Mangaluru', 'Hubballi']], ['Kerala', ['Kochi', 'Thiruvananthapuram', 'Kozhikode', 'Palakkad', 'Thrissur']], ['Madhya Pradesh', ['Bhopal', 'Indore']], ['Maharashtra', ['Mumbai', 'Pune', 'Nagpur', 'Nashik']], ['Odisha', ['Bhubaneswar']], ['Puducherry', ['Puducherry']], ['Punjab', ['Ludhiana', 'Amritsar']], ['Rajasthan', ['Jaipur', 'Udaipur', 'Jodhpur']], ['Tamil Nadu', ['Chennai', 'Coimbatore', 'Madurai']], ['Telangana', ['Hyderabad']], ['Uttar Pradesh', ['Lucknow', 'Noida', 'Varanasi', 'Kanpur']], ['Uttarakhand', ['Dehradun']], ['West Bengal', ['Kolkata']]];
+function sheetCity(s) {
+  const cur = st.prof && st.prof.city || '';
+  return head('Your city', 'Accord uses the live weather here to suggest what to wear.') + `
+  <label class="f"><span>Choose a city</span><select class="in" data-cityselect><option value="">Select…</option>${CITIES.map(([stt, cs]) => `<optgroup label="${esc(stt)}">${cs.map(c => { const v = c + ', ' + stt; return `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(c)}</option>`; }).join('')}</optgroup>`).join('')}</select></label>
+  <button class="btn full" data-act="gps" style="margin-bottom:18px">${I.locate} Use where I am now</button>
+  <label class="f"><span>Somewhere else</span><input class="in" data-citysearch placeholder="Type any city in the world" value="${esc(s.q || '')}" autocomplete="off"></label>
+  <div id="cityRes">${cityRes(s)}</div>`;
+}
+const cityRes = s => (s.res || []).map((r, i) => `<button class="pairrow" data-cityres="${i}"><div class="txt"><b>${esc(r.name)}</b><span>${esc([r.admin1, r.country].filter(Boolean).join(', '))}</span></div></button>`).join('') + (s.busy ? '<span class="spin"></span>' : (s.q && s.q.length > 1 && s.res && !s.res.length ? '<p class="mute small">No city found.</p>' : ''));
+function sheetNewPass() { return head('Choose a new password') + `<form data-form="newpass"><label class="f"><span>New password</span><input class="in" name="pw" type="password" minlength="8" required autocomplete="new-password"></label><button class="btn p full">Save password</button></form>`; }
+
+/* ---------- city & location ---------- */
+async function geocode(name, country) {
+  const u = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=6&language=en&format=json${country ? '&countryCode=' + country : ''}`;
+  const j = await getJSON(u, 6000); return j.results || [];
+}
+async function setCity(city, lat, lon, quiet) { await saveProfile({ city, lat: +(+lat).toFixed(3), lon: +(+lon).toFixed(3) }); if (!quiet) toast('City set to ' + city.split(',')[0]); shell(); render(); loadWeather(true); }
+async function locateCity(v) { const [c, stt] = String(v || '').split(', '); const rs = await geocode(c, 'IN'); return rs.find(x => (x.admin1 || '').toLowerCase().includes((stt || '').split(' ')[0].toLowerCase())) || rs[0] || null; }
+async function useGps() {
+  const pos = await new Promise((res, rej) => { if (!navigator.geolocation) return rej(new Error('Location isn\'t available on this device.')); navigator.geolocation.getCurrentPosition(res, () => rej(new Error('Location permission was not given. Choose your city from the list instead.')), { timeout: 10000, maximumAge: 6e5 }); });
+  const { latitude: lat, longitude: lon } = pos.coords; let name = 'Current location';
+  try { const j = await getJSON(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`, 5000); name = [j.city || j.locality, j.principalSubdivision].filter(Boolean).join(', ') || name; } catch (e) {}
+  await setCity(name, lat, lon);
+}
+
+/* ---------- scanning a bottle ---------- */
+async function shrink(file, max = 1280) {
+  const bmp = await (window.createImageBitmap ? createImageBitmap(file) : new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); }));
+  const s = Math.min(1, max / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); return new Promise(r => c.toBlob(r, 'image/jpeg', .86));
+}
+async function scanFile(file) {
+  openSheet({ kind: 'scan', state: 'busy' });
+  try {
+    const blob = await shrink(file); const j = await os('identify', {}, blob, 'image/jpeg');
+    const cands = arrFrom(j).map(c => hitFrom({ ...c, id: c.perfume_id || c.id })).filter(c => c.id && c.name);
+    if (!cands.length) throw new Error('No perfume matched this photo. Try again with the label facing the camera.');
+    openSheet({ kind: 'scan', cands });
+  } catch (e) { openSheet({ kind: 'scan', state: 'err', msg: e.code ? 'Bottle scanning isn\'t available right now. Search by name instead.' : errMsg(e) }); }
+}
+
+/* ---------- adding from a reference ---------- */
+async function addRef(ref) {
+  const R = resolveRef(ref); if (!R) return;
+  const { p } = R;
+  if (ref.startsWith('db:')) await addItem({ src: 'db', pid: p.id, name: p.name, brand: p.brand });
+  else await addItem({ src: 'os', pid: p.osid, name: p.name, brand: p.brand });
+}
+
+/* ---------- gate: sign in, sign up, onboarding ---------- */
+function gateAuth(mode = 'in', msg = '') {
+  const titles = { in: ['Welcome back', 'Sign in to your collection.'], up: ['Create your account', 'Your collection, notes and layering in one place.'], reset: ['Reset your password', 'We\'ll email you a link.'] };
+  $('#app').innerHTML = `<div class="gate"><img class="logo" src="icons/icon-192.png" alt=""><h1>Accord</h1><p class="lead">${titles[mode][1]}</p>
+  <form data-form="auth" data-mode="${mode}">${msg ? `<p class="err">${esc(msg)}</p>` : ''}
+  <label class="f"><span>Email</span><input class="in" name="email" type="email" required autocomplete="email" inputmode="email"></label>
+  ${mode !== 'reset' ? `<label class="f"><span>Password</span><input class="in" name="pw" type="password" minlength="8" required autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}"></label>` : ''}
+  ${mode === 'up' ? '<p class="note">At least 8 characters.</p>' : ''}
+  <button class="btn p full" type="submit">${mode === 'in' ? 'Sign in' : mode === 'up' ? 'Create account' : 'Send reset link'}</button></form>
+  <p class="switch">${mode === 'in' ? `New to Accord? <button data-auth="up">Create an account</button><br><button data-auth="reset" style="margin-top:10px">Forgot password?</button>` : `Already have an account? <button data-auth="in">Sign in</button>`}</p></div>`;
+}
+function gateOnboard(err = '') {
+  const p = st.prof || {};
+  $('#app').innerHTML = `<div class="gate"><p class="eyebrow">Welcome to Accord</p><h1 style="font-size:44px;margin:6px 0 8px">Tell us about you</h1><p class="lead" style="margin-bottom:22px">So suggestions fit you and your weather.</p>
+  <form data-form="onboard">${err ? `<p class="err">${esc(err)}</p>` : ''}${profileFields(p)}
+  <label class="f"><span>City</span><select class="in" name="city" required><option value="">Select your city…</option>${CITIES.map(([stt, cs]) => `<optgroup label="${esc(stt)}">${cs.map(c => `<option>${esc(c + ', ' + stt)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+  <p class="note">You can change it any time from the top of the app, or use your current location.</p>
+  <button class="btn p full" type="submit">Continue</button></form></div>`;
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => guard(async () => {
+  const t = e.target.closest('button,[data-backdrop]'); if (!t) return;
+  if (t.matches('[data-backdrop]')) { if (e.target === t) closeSheet(); return; }
+  const d = t.dataset;
+  if (t.form && (t.type === 'submit')) { e.preventDefault(); if (t.form.reportValidity()) handleForm(t.form); return; }
+  if (d.tab) return go(d.tab);
+  if (d.auth) return gateAuth(d.auth);
+  if (d.seg === undefined && t.parentElement && t.parentElement.dataset.seg) { t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); return; }
+  if (d.item) return openSheet({ kind: 'perfume', ref: 'item:' + d.item });
+  if (d.open) return openSheet({ kind: 'perfume', ref: d.open });
+  if (d.add) { t.disabled = true; await addRef(d.add); return; }
+  if (d.remove) { if (confirm('Remove this perfume from your collection?')) { await removeItem(d.remove); closeSheet(); } return; }
+  if (d.fam) { st.fam = d.fam; return renderResults(); }
+  if (d.slot) return openSheet({ kind: 'pick', slot: +d.slot });
+  if (d.pickslot) { const [i, id] = d.pickslot.split('|'); st.layer[+i] = { id }; closeSheet(); return render(); }
+  if (d.pair) { const [a, b] = d.pair.split('|'); st.layer = [{ id: a }, { id: b }]; closeSheet(); return go('layer'); }
+  if (d.cityres) { const r = st.sheet.res[+d.cityres]; closeSheet(); return setCity([r.name, r.admin1 || r.country].filter(Boolean).join(', '), r.latitude, r.longitude); }
+  switch (d.act) {
+    case 'close': return closeSheet();
+    case 'add': return openSheet({ kind: 'add' });
+    case 'add-search': closeSheet(); st.focusQ = true; return go('discover');
+    case 'manual': return openSheet({ kind: 'manual' });
+    case 'scan': return $('#camFile').click();
+    case 'profile': return openSheet({ kind: 'profile' });
+    case 'city': return openSheet({ kind: 'city' });
+    case 'gps': t.disabled = true; closeSheet(); return useGps();
+    case 'retry': OS_SEARCH.delete(norm(expandQ(st.q))); wState = {}; return onSearch(st.q);
+    case 'signout': closeSheet(); LS.set('accord.cache', null); await st.sb.auth.signOut(); return;
+  }
+}));
+document.addEventListener('input', e => {
+  if (e.target.id === 'q') return onSearch(e.target.value);
+  if (e.target.matches('[data-citysearch]')) {
+    const q = e.target.value.trim(); st.sheet.q = q; clearTimeout(st.cityT);
+    st.cityT = setTimeout(() => guard(async () => { if (q.length < 2) return; st.sheet.busy = true; st.sheet.res = await geocode(q); st.sheet.busy = false; const res = $('#cityRes'); if (res && st.sheet) res.innerHTML = cityRes(st.sheet); }), 400);
+  }
+});
+document.addEventListener('change', e => guard(async () => {
+  if (e.target.id === 'camFile') { const f = e.target.files[0]; e.target.value = ''; if (f) await scanFile(f); }
+  if (e.target.matches('[data-cityselect]') && e.target.value) { const v = e.target.value; closeSheet(); await saveProfile({ city: v }); shell(); render(); const r = await locateCity(v); if (!r) throw new Error('Couldn\'t find the weather for ' + v.split(',')[0] + '.'); await setCity(v, r.latitude, r.longitude); }
+}));
+document.addEventListener('submit', e => { e.preventDefault(); handleForm(e.target); });
+function handleForm(f) {
+  if (f.dataset.busy) return; const fd = Object.fromEntries(new FormData(f)); const segv = n => { const b = f.querySelector(`[data-seg="${n}"] [aria-pressed="true"]`); return b ? b.dataset.v : null; };
+  const btn = f.querySelector('[type=submit],button:not([type])'); if (btn) btn.disabled = true; f.dataset.busy = '1';
+  guard(async () => {
+    try {
+      const kind = f.dataset.form;
+      if (kind === 'auth') {
+        const mode = f.dataset.mode;
+        if (mode === 'in') { const { error } = await st.sb.auth.signInWithPassword({ email: fd.email, password: fd.pw }); if (error) return gateAuth('in', error.message); }
+        else if (mode === 'up') { const { data, error } = await st.sb.auth.signUp({ email: fd.email, password: fd.pw, options: { emailRedirectTo: location.origin + location.pathname } }); if (error) return gateAuth('up', error.message); if (!data.session) return gateAuth('in', 'Check your email and tap the confirmation link, then sign in here.'); }
+        else { const { error } = await st.sb.auth.resetPasswordForEmail(fd.email, { redirectTo: location.origin + location.pathname }); return gateAuth('in', error ? error.message : 'If that email has an account, a reset link is on its way.'); }
+        return;
+      }
+      if (kind === 'onboard' || kind === 'profile') {
+        const g = segv('gender'); const age = parseInt(fd.age, 10);
+        if (!g) { if (kind === 'onboard') return gateOnboard('Choose an option for “I am”.'); throw new Error('Choose an option for “I am”.'); }
+        if (!(age >= 13 && age <= 110)) throw new Error('Enter an age between 13 and 110.');
+        const patch = { name: (fd.name || '').trim(), gender: g, age, age_year: YEAR };
+        if (kind === 'profile') { patch.suggest = segv('suggest') || 'a'; patch.theme = segv('theme') || 'system'; await saveProfile(patch); closeSheet(); shell(); render(); return toast('Profile saved'); }
+        patch.suggest = g === 'female' ? 'f' : g === 'male' ? 'm' : 'a'; patch.theme = 'system';
+        patch.city = fd.city; patch.lat = null; patch.lon = null;
+        await saveProfile(patch); start();
+        locateCity(fd.city).then(r => r && setCity(fd.city, r.latitude, r.longitude, true)).catch(() => {}); // in the background
+        return;
+      }
+      if (kind === 'manual') {
+        const sp = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 15);
+        const custom = { conc: fd.conc, top: sp(fd.top), heart: sp(fd.heart), base: sp(fd.base) };
+        if (!custom.top.length && !custom.heart.length && !custom.base.length) throw new Error('Add at least a few notes so Accord can match and layer it.');
+        await addItem({ src: 'custom', name: fd.name.trim(), brand: (fd.brand || '').trim(), custom }); return closeSheet();
+      }
+      if (kind === 'newpass') { const { error } = await st.sb.auth.updateUser({ password: fd.pw }); if (error) throw error; closeSheet(); return toast('Password updated'); }
+    } finally { delete f.dataset.busy; if (btn && btn.isConnected) btn.disabled = false; }
+  });
+}
+addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TABS.some(x => x[0] === t) && t !== st.tab) { st.tab = t; render(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && st.sheet) closeSheet(); });
+
+/* ---------- start ---------- */
+async function start() {
+  try { await loadData(); } catch (e) { console.error(e); toast('Couldn\'t load your collection. Check your connection.'); }
+  applyTheme();
+  if (st.sb && !st.user) return gateAuth('in', st.sbDown ? 'Sign-in is unavailable right now.' : '');
+  if (!st.prof || !st.prof.gender || !st.prof.age) return gateOnboard();
+  const t = location.hash.slice(1); if (TABS.some(x => x[0] === t)) st.tab = t;
+  shell(); render(); loadWeather();
+}
+(async () => {
+  applyTheme();
+  // Open instantly from the copy saved on this device, then refresh in the background.
+  const cached = CFG.supabaseUrl ? LS.get('accord.cache', null) : null;
+  if (cached && cached.prof && cached.prof.age && cached.prof.gender) {
+    st.prof = cached.prof; st.items = cached.items || []; applyTheme();
+    const t = location.hash.slice(1); if (TABS.some(x => x[0] === t)) st.tab = t;
+    shell(); render(); loadWeather();
+  }
+  await initBackend();
+  await start();
+  setInterval(() => loadWeather(), 30 * 60e3);
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();

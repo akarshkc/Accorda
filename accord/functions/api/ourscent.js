@@ -1,0 +1,62 @@
+// Cloudflare Pages Function: /api/ourscent
+// Keeps the OurScent key on the server. Set OURSCENT_API_KEY in
+// Cloudflare Pages > Settings > Variables and Secrets.
+const API = 'https://api.ourscent.online/v1';
+
+export async function onRequest({ request, env }) {
+  const key = env.OURSCENT_API_KEY;
+  if (!key) return json({ error: 'missing_api_key' }, 503);
+
+  const url = new URL(request.url);
+  // Only answer the app's own pages, so other sites can't spend your credits.
+  const from = request.headers.get('Origin') || request.headers.get('Referer') || '';
+  if (from && new URL(from).host !== url.host) return json({ error: 'forbidden' }, 403);
+
+  const action = url.searchParams.get('action');
+  const id = url.searchParams.get('id') || '';
+  const idOk = /^[\p{L}\p{N}._-]{2,180}$/u.test(id);
+  let endpoint, init = { headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' } };
+
+  if (action === 'search') {
+    const q = (url.searchParams.get('q') || '').trim();
+    if (q.length < 2 || q.length > 120) return json({ error: 'invalid_query' }, 400);
+    endpoint = `/perfumes/search?q=${encodeURIComponent(q)}&lang=en`;
+  } else if (action === 'perfume') {
+    if (!idOk) return json({ error: 'invalid_id' }, 400);
+    endpoint = `/perfumes/${encodeURIComponent(id)}?lang=en`;
+  } else if (action === 'images') {
+    if (!idOk) return json({ error: 'invalid_id' }, 400);
+    endpoint = `/perfumes/${encodeURIComponent(id)}/images`;
+  } else if (action === 'identify') {
+    if (request.method !== 'POST') return json({ error: 'post_only' }, 405);
+    const type = request.headers.get('Content-Type') || '';
+    if (!/^image\/(jpeg|png|webp)$/.test(type)) return json({ error: 'invalid_image' }, 400);
+    const body = await request.arrayBuffer();
+    if (!body.byteLength || body.byteLength > 6 * 1024 * 1024) return json({ error: 'image_too_large' }, 413);
+    endpoint = '/vision/identify?k=5&lang=en';
+    init = { method: 'POST', body, headers: { ...init.headers, 'Content-Type': type } };
+  } else {
+    return json({ error: 'invalid_action' }, 400);
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const upstream = await fetch(API + endpoint, { ...init, signal: controller.signal });
+    const text = await upstream.text();
+    let data;
+    try { data = JSON.parse(text); } catch { data = { error: 'bad_upstream_response' }; }
+    return json(data, upstream.status);
+  } catch (e) {
+    return json({ error: e.name === 'AbortError' ? 'upstream_timeout' : 'upstream_unavailable' }, 502);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+  });
+}
