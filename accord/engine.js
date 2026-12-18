@@ -197,7 +197,8 @@ function story(a,b){
  const last=HP.heavy>.7?'8 hours or more':HP.heavy>.5?'about 6 to 8 hours':'about 4 to 6 hours';
  const kH=HP.dom[0]?HP.dom[0][0]:'woody';const kL=(LP.dom.find(([k])=>k!==kH)||LP.dom[0]||['citrus'])[0];
  const overall=`Overall a ${list(top.slice(0,3).map(([k])=>ACC[k][0].toLowerCase()))} blend: ${L.name} brings ${ADJ[kL][1]}, ${H.name} brings ${ADJ[kH][1]}. Good for ${occ}; expect ${last} on skin.`;
- return {steps,top,overall};
+ const short=[['Opening','first 30 min',op],['Heart','to 3 hours',he],['Dry-down','3 hours on',dr]].filter(x=>x[2]).map(([t,w,p])=>[t,w,`${lead(p).replace(/^./,c=>c.toUpperCase())}: ${list(p.main.slice(0,3))}`]);
+ return {steps,top,overall,short,occ};
 }
 
 

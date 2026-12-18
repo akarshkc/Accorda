@@ -680,10 +680,10 @@ function viewLayer() {
   if (a && b) {
     const r = pair(a.p, b.p), s = story(a.p, b.p);
     html += `<div class="result"><div class="ring"><span class="n" style="color:${r.verdict[1]}">${r.s}</span><div><b>${r.verdict[0]}</b><span class="mute small">out of 100</span></div></div>
-    <ul class="why">${r.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul><div class="how">${esc(r.how)}</div>${(Z => `<div class="how amounts"><b>Best amounts</b>${esc(Z.amounts)}<span>${esc(Z.note)}</span></div>`)(layerStrength(a.p, b.p))}
-    ${(T => T ? (m => `<div class="how trio"><b>Works with a third too</b>${esc(T.x.p.name)} goes well with both (${T.s} out of 100). For all three: ${esc(m.map(amt).join(', '))}. Put ${esc(T.x.p.name)} on last, on the wrists.</div>`)(blendAmounts([a.p, b.p, T.x.p])) : '')(r.s >= 66 && thirdFor(a, b, C))}
-    <h3 style="font-size:22px;margin-bottom:12px">How it will smell</h3>
-    <ol class="tl">${s.steps.map(([t, w, d]) => `<li><b>${t}</b><small>${w}</small><p>${esc(d)}</p></li>`).join('')}</ol><p class="overall">${esc(s.overall)}</p></div>`;
+    <ul class="why">${r.why.slice(0, 2).map(w => `<li>${esc(w)}</li>`).join('')}</ul>
+    ${r.s < 52 ? `<div class="how">Better worn on separate days. These two are likely to clash.</div>` : wearSteps(a, b, C)}
+    <h3 class="tlh">How it will smell</h3>
+    <ol class="tl short">${s.short.map(([t, w, d]) => `<li><b>${t}</b><small>${w}</small><p>${esc(d)}</p></li>`).join('')}</ol><p class="overall">Best for ${esc(s.occ)}.</p></div>`;
   }
   const pairs = []; for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) pairs.push({ a: C[i], b: C[j], r: pair(C[i].p, C[j].p) });
   pairs.sort((x, y) => y.r.raw - x.r.raw);
@@ -702,27 +702,51 @@ function blendAmounts(ps) {
   return ps.map((p, i) => ({ p, n: n[i], L: L[i], unit: L[i].key === 'oil' ? (n[i] > 1 ? 'dabs' : 'dab') : (n[i] > 1 ? 'sprays' : 'spray') }));
 }
 const amt = x => `${x.n} ${x.unit} of ${x.p.name}`;
-function layerStrength(a, b) {
+/* LAYERING RULES (from perfumers and houses; keep every rule below when changing this):
+   1. The richer, heavier one goes on first and is left to dry; the lighter one follows. Perfume oil (attar) always goes on first.
+   2. Different spots, not one on top of the other: the base on the chest or inner arms, the lighter one on the neck or wrists.
+   3. One leads, the other supports: the stronger one gets fewer sprays, and the total stays small (less in heat).
+   4. Two perfumes by default. A third is shown ONLY when it truly lifts the pair: the pair is already good, the third
+      scores well with both, it is light and simple (a cologne, EDT or few notes), and it adds something neither has.
+      If any of these fail, no third is suggested.
+   5. Words stay short: what to apply, how much, where, in which order. */
+function layerOrder(a, b) {
   const A = lasting(a), B = lasting(b);
-  // The longer-lasting one goes on first as the base. Your own skin test decides when you have one.
-  const first = A.mine || B.mine ? A.hours >= B.hours : A.C.rank > B.C.rank || (A.C.rank === B.C.rank && A.hours >= B.hours);
-  const [x, y, X, Y] = first ? [a, b, A, B] : [b, a, B, A];
-  const m = blendAmounts([x, y]), big = m[0].n < m[1].n ? m[0] : m[1].n < m[0].n ? m[1] : null;
-  const end = X.hi >= Y.hi ? `${y.name} fades after about ${Y.hi} hours; ${x.name} carries the blend to about ${X.hi} hours.` : `${x.name} fades after about ${X.hi} hours; ${y.name} carries the blend to about ${Y.hi} hours.`;
-  return {
-    amounts: `${amt(m[0])} first, then ${amt(m[1])} over it.` + (big ? ` ${big.p.name} is the stronger one, so less of it keeps the other from being covered.` : ' They are about as strong as each other, so use the same amount.'),
-    note: `Don't go over ${m[0].n + m[1].n + 1} in total${m.some(z => z.L.heat) ? ' in today’s heat' : ''}, or one will drown the other. ${end}`
-  };
+  const first = A.key === 'oil' && B.key !== 'oil' ? true : B.key === 'oil' && A.key !== 'oil' ? false
+    : A.mine || B.mine ? A.hours >= B.hours : A.ps > B.ps + .05 || (Math.abs(A.ps - B.ps) <= .05 && A.hours >= B.hours);
+  return first ? [a, b] : [b, a];
 }
-// A third perfume you own that suits both, if there is one that really works.
+// Rule 4: a third perfume only when it truly lifts the pair; otherwise nothing.
 function thirdFor(a, b, C) {
-  let best = null;
+  if (pair(a.p, b.p).s < 80) return null;
+  if (profile(a.p).heavy >= .6 && profile(b.p).heavy >= .6) return null; // two rich perfumes are already full; a third would muddy them
+  const PA = profile(a.p).v, PB = profile(b.p).v; let best = null;
   for (const x of C) {
     if (x.p === a.p || x.p === b.p) continue;
-    const r1 = pair(a.p, x.p), r2 = pair(b.p, x.p), lo = Math.min(r1.s, r2.s);
-    if (lo >= 66 && (!best || lo > best.lo)) best = { x, lo, s: Math.round((r1.s + r2.s) / 2) };
+    const P = profile(x.p), k = concKey(x.p), notes = x.p.top.length + x.p.heart.length + x.p.base.length;
+    // light and simple: a cologne or EDT with few notes (perfumers allow a third only with simple scents)
+    const light = (k === 'edc' || k === 'edt' || k === 'fraiche') && notes <= 7 && P.heavy < .5;
+    if (!light) continue;
+    // it must share a note with both, so it joins the blend instead of sitting apart
+    const ca = profile(a.p).canon, cb = profile(b.p).canon;
+    if (![...P.canon].some(n => ca.has(n)) || ![...P.canon].some(n => cb.has(n))) continue;
+    const add = P.dom.find(([acc, v]) => v > .12 && (PA[acc] || 0) < .06 && (PB[acc] || 0) < .06);
+    if (!add) continue;
+    const r1 = pair(a.p, x.p).s, r2 = pair(b.p, x.p).s, lo = Math.min(r1, r2);
+    if (lo >= 82 && (!best || lo > best.lo)) { const w = ACC[add[0]][0].toLowerCase(); best = { x, lo, adds: (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w + ' note' }; }
   }
   return best;
+}
+function wearSteps(a, b, C) {
+  const [x, y] = layerOrder(a.p, b.p), m = blendAmounts([x, y]), oil = z => z.L.key === 'oil';
+  const T = thirdFor(a, b, C);
+  const lasts = Math.max(m[0].L.hi, m[1].L.hi);
+  const step = (z, i, where) => `<li><span class="sn">${i}</span><div><b>${esc(z.p.name)}</b><span>${z.n} ${z.unit} · ${where}</span></div></li>`;
+  let html = `<div class="how wear2"><p class="hh">How to wear</p><ol class="steps">${step(m[0], 1, oil(m[0]) ? 'chest or inner arms' : 'chest or inner arms')}${step(m[1], 2, 'neck or wrists, once the first has dried')}`;
+  if (T) { const t = blendAmounts([x, y, T.x.p])[2]; html += step({ ...t, n: 1, unit: t.L.key === 'oil' ? 'dab' : 'spray' }, 3, 'wrists, last'); }
+  html += `</ol><p class="hn">Not on the same spot. Lasts about ${lasts} hours${m.some(z => z.L.heat) ? ' in today’s heat' : ''}.</p>`;
+  if (T) html += `<p class="hn">${esc(T.x.p.name)} adds ${esc(T.adds)} neither has.</p>`;
+  return html + '</div>';
 }
 const MOOD = { citrus: 'Bright & citrusy', fresh: 'Fresh & clean', green: 'Green & crisp', aromatic: 'Barbershop fresh', fruity: 'Fruity', floral: 'Flowery', freshspice: 'Peppery & lively', powdery: 'Soft & powdery', musk: 'Clean & musky', woody: 'Bold & woody', earthy: 'Earthy & mossy', warmspice: 'Warm & spicy', leather: 'Leathery & rugged', gourmand: 'Sweet & cosy', amber: 'Warm amber glow', smoky: 'Smoky & dark', oud: 'Rich oud' };
 // What a partner adds to a perfume: the strongest accord it brings that the first one lacks.
