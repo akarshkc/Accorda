@@ -569,6 +569,7 @@ function resolveRef(ref) {
   }
   return null;
 }
+const CREDITS = new Set(); // photo credits seen this visit, listed in the profile
 const ACC_COL = name => { const s = String(name).toLowerCase(); const hit = RULES.find(r => r[1].test(s)); const key = hit ? hit[0] : Object.keys(ACC).find(k => ACC[k][0].toLowerCase().includes(s.split(' ')[0])); return key ? ACC[key][1] : 'var(--accent)'; };
 function sheetPerfume(s) {
   const R = resolveRef(s.ref); if (!R) return head('Not found');
@@ -607,7 +608,7 @@ function sheetPerfume(s) {
   const tiers = [['Top notes', `first ${L.topMin} minutes`, T.top], ['Heart (middle) notes', `${L.topMin} minutes to ${fmtH(L.heartEnd)}`, T.heart], ['Base notes', `${fmtH(L.heartEnd)} to about ${L.hi} hours`, T.base]].filter(x => x[2].length);
   const creds = [...new Set([...T.top, ...T.heart, ...T.base].filter(n => n.img && n.credit).map(n => n.name + ': ' + n.credit))];
   h += `<div class="blk"><h3>Notes</h3>${tiers.map(([t, w, a]) => `<div class="tier"><h4>${t}<small>${w}</small></h4><div class="notes">${a.map(tile).join('')}</div></div>`).join('')}
-  ${creds.length ? `<details class="credits"><summary>Ingredient photo credits</summary>${creds.map(esc).join('<br>')}</details>` : ''}</div>`;
+  ${(creds.forEach(c => CREDITS.add(c)), '')}</div>`;
   const others = col().filter(x => hasNotes(x.p) && x.p.id !== p.id && (!it || x.it.id !== it.id));
   if (others.length) {
     const top = others.map(x => ({ x, r: pair(p, x.p) })).sort((a, b) => b.r.raw - a.r.raw).slice(0, 3);
@@ -674,6 +675,7 @@ function sheetProfile() {
   <div class="f" style="margin-bottom:16px"><span class="fl">Suggest perfumes made for</span>${segs('suggest', p.suggest || 'a', [['a', 'Everyone'], ['f', 'Women + unisex'], ['m', 'Men + unisex']])}</div>
   <div class="f" style="margin-bottom:20px"><span class="fl">City</span><button type="button" class="btn full" data-act="city" style="justify-content:flex-start">${I.pin} ${esc(p.city || 'Choose your city')}</button></div>
   <button class="btn p full" type="submit">Save</button></form>
+  ${CREDITS.size ? `<details class="credits" style="margin-top:18px"><summary>Photo credits</summary>${[...CREDITS].map(esc).join('<br>')}</details>` : ''}
   <div class="menu" style="margin-top:22px">${st.sb ? `<button data-act="signout"><span class="ico">${I.out}</span><span>Sign out</span></button>` : `<div class="mi"><span class="ico">${I.user}</span><span>Saved on this device<small>Sign-in isn't switched on yet, so your collection stays on this device.</small></span></div>`}</div>`;
 }
 const CITIES = [['Andhra Pradesh', ['Visakhapatnam', 'Vijayawada', 'Amaravati']], ['Assam', ['Guwahati']], ['Bihar', ['Patna']], ['Chandigarh', ['Chandigarh']], ['Chhattisgarh', ['Raipur']], ['Delhi', ['New Delhi']], ['Goa', ['Panaji']], ['Gujarat', ['Ahmedabad', 'Surat', 'Vadodara']], ['Haryana', ['Gurugram', 'Faridabad']], ['Himachal Pradesh', ['Shimla']], ['Jammu and Kashmir', ['Srinagar', 'Jammu']], ['Jharkhand', ['Ranchi']], ['Karnataka', ['Bengaluru', 'Mysuru', 'Mangaluru', 'Hubballi']], ['Kerala', ['Kochi', 'Thiruvananthapuram', 'Kozhikode', 'Palakkad', 'Thrissur']], ['Madhya Pradesh', ['Bhopal', 'Indore']], ['Maharashtra', ['Mumbai', 'Pune', 'Nagpur', 'Nashik']], ['Odisha', ['Bhubaneswar']], ['Puducherry', ['Puducherry']], ['Punjab', ['Ludhiana', 'Amritsar']], ['Rajasthan', ['Jaipur', 'Udaipur', 'Jodhpur']], ['Tamil Nadu', ['Chennai', 'Coimbatore', 'Madurai']], ['Telangana', ['Hyderabad']], ['Uttar Pradesh', ['Lucknow', 'Noida', 'Varanasi', 'Kanpur']], ['Uttarakhand', ['Dehradun']], ['West Bengal', ['Kolkata']]];
