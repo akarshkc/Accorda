@@ -947,22 +947,29 @@ async function readLabelAI(blob) {
     return (j.bottles || []).filter(b => b.name);
   } finally { clearTimeout(t); }
 }
-const VARIANT = new Set('intense elixir extreme absolu absolute noir sport fraiche parfum toilette cologne extrait edp edt night blue black gold oud private reserve limited edition'.split(' '));
+const VARIANT = new Set('intense elixir extreme absolu absolute noir sport fraiche night blue black gold oud private reserve limited edition eau premiere vintage voile leau'.split(' '));
+const CONC_RX = /\b(eau de parfum|eau de toilette|eau de cologne|extrait de parfum|eau fraiche|parfum|extrait|cologne|edp|edt|edc|spray|vaporisateur)\b/g;
+const STOPW = new Set('for women men and him her the de du la le pour homme femme by'.split(' '));
+const toks = s2 => norm(s2).replace(CONC_RX, ' ').split(' ').filter(x => (x.length > 1 || /\d/.test(x)) && !STOPW.has(x));
+const CONC_Q = { edt: 'eau de toilette', edp: 'eau de parfum', edc: 'cologne', parfum: 'parfum', extrait: 'extrait de parfum', elixir: 'elixir', oil: 'oil', fraiche: 'eau fraiche' };
 async function matchBottle(b) {
-  const lab = norm(b.name), want = b.conc ? concKey({ conc: b.conc }) : null;
-  const L = lab.split(' ').filter(x => x.length > 1 && !GENERIC.has(x)), B = norm(b.brand);
+  const want = b.conc ? concKey({ conc: b.conc }) : null;
+  const L = toks(b.name), B = norm(b.brand);
   const score = h => {
-    const hn = norm(h.name).split(' ').filter(x => x.length > 1 && !GENERIC.has(x)), hb = norm(h.brand);
+    const hb = norm(h.brand), hn = toks(h.name).filter(x => !(hb && hb.split(' ').includes(x)));
     const got = L.filter(x => hn.includes(x)).length;
-    const extra = hn.filter(x => !L.includes(x) && !B.includes(x));
+    const extra = hn.filter(x => !L.includes(x) && !B.split(' ').includes(x));
     let v = got / Math.max(L.length, 1) * 3 - extra.length * .5 - extra.filter(x => VARIANT.has(x)).length * .6; // "Sauvage" is not "Sauvage Elixir"
     if (B && hb && (hb === B || hb.includes(B) || B.includes(hb))) v += 2; else if (B) v -= 1;
-    const hk = concKey({ conc: h.conc, name: h.name }); if (want && hk) v += hk === want ? 1 : -.7;
+    const hk = concKey({ conc: h.conc, name: h.name });
+    if (want && hk) v += hk === want ? 1 : -.7; else if (!want && hk === 'edp') v += .3; // most bottles are EDP when the label doesn't say
     return v;
   };
-  const qs = [[b.brand, b.name].filter(Boolean).join(' '), b.name].filter((q, i, a) => q.length > 1 && a.indexOf(q) === i);
-  let hits = [];
-  for (const q of qs) { hits = await osSearch(q).catch(() => []); if (hits.length) break; }
+  const base = [b.brand, b.name].filter(Boolean).join(' ');
+  const qs = [base, base + ' ' + (CONC_Q[want] || 'eau de parfum'), b.name].filter((q, i, a) => q.trim().length > 1 && a.indexOf(q) === i);
+  const lists = await Promise.all(qs.slice(0, 2).map(q => osSearch(q).catch(() => [])));
+  let hits = lists.flat(); if (!hits.length) hits = await osSearch(b.name).catch(() => []);
+  const seen = new Set(); hits = hits.filter(h => !seen.has(h.id) && seen.add(h.id));
   const ranked = hits.map(h => ({ ...h, via: 'label', ls: score(h) })).sort((x, y) => y.ls - x.ls).slice(0, 4);
   const sure = ranked.length > 0 && ranked[0].ls >= 4 && (!ranked[1] || ranked[0].ls - ranked[1].ls >= .6);
   return { label: b, cands: ranked, pick: sure ? 0 : -1, conc: want };
