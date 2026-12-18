@@ -939,7 +939,8 @@ function sheetCity(s) {
   ${placePicker()}
   <button class="btn full" data-act="gps" style="margin-bottom:18px">${I.locate} Use where I am now</button>
   <label class="f"><span>Somewhere else</span><input class="in" data-citysearch placeholder="Type any city in the world" value="${esc(s.q || '')}" autocomplete="off"></label>
-  <div id="cityRes">${cityRes(s)}</div>`;
+  <div id="cityRes">${cityRes(s)}</div>
+  <p class="note" style="margin-top:14px">Place names: Countries States Cities Database (ODbL) and Wikipedia.</p>`;
 }
 const cityRes = s => (s.res || []).map((r, i) => `<button class="pairrow" data-cityres="${i}"><div class="txt"><b>${esc(r.name)}</b><span>${esc([r.admin1, r.country].filter(Boolean).join(', '))}</span></div></button>`).join('') + (s.busy ? '<span class="spin"></span>' : (s.q && s.q.length > 1 && s.res && !s.res.length ? '<p class="mute small">No city found.</p>' : ''));
 function sheetRemove(s) { return head('Remove ' + esc(s.name) + '?', 'It will be taken out of your collection. You can add it again any time.') + `<div class="stack" style="margin-top:8px"><button class="btn p full" data-confirmremove="${esc(s.id)}">Remove</button><button class="btn full" data-act="close">Keep it</button></div>`; }
