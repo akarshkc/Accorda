@@ -184,6 +184,7 @@ const brandOf = x => (x && x.brand && (x.brand.name || x.brand)) || '';
 const hitFrom = x => { const brand = String(brandOf(x)); return { id: x.id || x.perfume_id, name: stripBrand(x.name, brand), brand, year: x.year || '', conc: x.concentration || '', img: imgUrl(x.thumbnail_url || x.image || x.images), score: x.score }; };
 const OSID = window.ACCORD_OSID || {}; // built-in perfume id -> OurScent id
 const osThumb = id => id && !PREVIEW ? `https://ourscent.online/perfume-images/${encodeURIComponent(id)}/images/img_1.jpg` : null;
+const verified = p => PREVIEW || !!OSID[p.id]; // notes confirmed by OurScent
 const OS_SEARCH = new Map(), OS_REC = new Map(), OS_MATCH = new Map(), PENDING = new Map();
 const once = (key, fn) => { if (PENDING.has(key)) return PENDING.get(key); const p = fn().finally(() => PENDING.delete(key)); PENDING.set(key, p); return p; };
 async function osSearch(q) {
@@ -317,7 +318,7 @@ function ageFit(p) {
 }
 function picksForMe(n) {
   const S = col().map(x => x.p).filter(hasNotes);
-  return DB.filter(q => !owned({ pid: q.id, src: 'db', name: q.name, brand: q.brand }) && audOk(q) && !S.some(p => cos(profile(p).v, profile(q).v) > .9)).map(q => {
+  return DB.filter(q => verified(q) && !owned({ pid: q.id, src: 'db', name: q.name, brand: q.brand }) && audOk(q) && !S.some(p => cos(profile(p).v, profile(q).v) > .9)).map(q => {
     let k = 40, why;
     if (S.length) {
       const sc = S.map(p => ({ p, r: pair(q, p) })).sort((x, y) => y.r.raw - x.r.raw);
@@ -338,7 +339,7 @@ const qTokens = q => norm(q).split(' ').flatMap(t => t in ALIAS ? (ALIAS[t] ? AL
 const expandQ = q => qTokens(q).join(' ');
 function localSearch(q) {
   const ts = qTokens(q); if (!ts.length) return [];
-  return DB.map(p => {
+  return DB.filter(verified).map(p => {
     const toks = norm(p.name + ' ' + p.brand).split(' '); const pairs = toks.slice(1).map((t, i) => toks[i] + t);
     let s = 0, miss = 0; ts.forEach(t => { const hit = toks.some(k => k === t || (t.length >= 2 && k.startsWith(t)) || (t.length >= 4 && lev(t, k) <= (t.length >= 7 ? 2 : 1))) || pairs.some(k => k === t || (t.length >= 5 && lev(t, k) <= 2)); hit ? s++ : miss++; });
     return { p, s, miss };
@@ -423,7 +424,7 @@ function resultsHTML() {
   if (q.length < 2) {
     const P = picksForMe(8);
     const fams = [['all', 'All'], ['citrus', 'Citrus'], ['fresh', 'Fresh'], ['aromatic', 'Aromatic'], ['floral', 'Floral'], ['woody', 'Woody'], ['warmspice', 'Spicy'], ['gourmand', 'Sweet'], ['amber', 'Amber'], ['leather', 'Leather'], ['oud', 'Oud']];
-    const browse = DB.filter(audOk).filter(p => st.fam === 'all' || profile(p).dom.slice(0, 2).some(([k]) => k === st.fam)).sort((a, b) => (OSID[b.id] ? 1 : 0) - (OSID[a.id] ? 1 : 0)); // bottles with a studio photo first
+    const browse = DB.filter(verified).filter(audOk).filter(p => st.fam === 'all' || profile(p).dom.slice(0, 2).some(([k]) => k === st.fam));
     return `<div class="sh"><h2>Picked for you</h2><span class="mute">${ageNow() ? 'your age, ' : ''}weather${st.items.length ? ', collection' : ''}</span></div>
     <div class="picks">${P.map(x => `<button class="pick" data-open="db:${esc(x.q.id)}">${mount(x.q)}<b>${esc(x.q.name)}</b><span>${esc(x.why)}</span></button>`).join('')}</div>
     <div class="sh"><h2>Browse</h2></div>
