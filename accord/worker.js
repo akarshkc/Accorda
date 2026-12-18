@@ -2,6 +2,7 @@
 // The same OurScent handler also works as a Cloudflare Pages Function.
 import { onRequest } from './functions/api/ourscent.js';
 import { readLabel } from './functions/api/label.js';
+import { estimatePrice } from './functions/api/price.js';
 
 // Security headers on every page: the app may only talk to the services it needs,
 // can't be framed by other sites, and asks for no device access except what you tap.
@@ -28,10 +29,11 @@ function secure(res) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/api/ourscent') return onRequest({ request, env });
     if (url.pathname === '/api/label') return readLabel(request, env);
+    if (url.pathname === '/api/price') return estimatePrice(request, env, ctx);
     if (url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
     return secure(await env.ASSETS.fetch(request));
   }

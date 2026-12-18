@@ -849,29 +849,28 @@ function sheetManual() {
   <p class="note">Separate notes with commas.</p><button class="btn p full" type="submit">Add to collection</button></form>`;
 }
 function sheetScanPick() {
-  return head('Scan a bottle', 'Accord reads the label and finds the studio photo for you.') + `<div class="menu">
+  return head('Add from a photo', 'Use a photo of the bottle or its box.') + `<div class="menu">
   <button data-act="cam"><span class="ico">${I.camera}</span><span>Take a photo<small>Point the camera at the bottle or box</small></span></button>
   <button data-act="pick"><span class="ico">${I.photo}</span><span>Choose from Photos<small>Pick one or several pictures</small></span></button></div>`;
 }
 function sheetScan(s) {
-  if (s.state === 'busy') return head(s.n > 1 ? `Reading ${s.n} photos…` : 'Reading the bottle…') + `<div class="r" style="padding:0"><span class="spin"></span><span class="mute">${s.n > 1 ? `${s.done} of ${s.n} done. ` : ''}Reading the label and finding the studio photo.</span></div>`;
-  if (s.state === 'err') return head('Couldn\'t read that photo') + `<p class="mute">${esc(s.msg || 'Try again with the label facing the camera in good light.')}</p><div class="acts"><button class="btn p" data-act="scan">${I.camera} Try again</button><button class="btn" data-act="add-search">Search instead</button></div>`;
+  if (s.state === 'busy') return head(s.n > 1 ? `Adding ${s.n} perfumes…` : 'Adding your perfume…') + `<div class="r" style="padding:0"><span class="spin"></span><span class="mute">${s.n > 1 ? `${s.done} of ${s.n} ready. ` : ''}This takes a few seconds.</span></div>`;
+  if (s.state === 'err') return head('Couldn\'t add from that photo') + `<p class="mute">${esc(s.msg || 'Try again with the label facing the camera in good light.')}</p><div class="acts"><button class="btn p" data-act="scan">${I.camera} Try again</button><button class="btn" data-act="add-search">Search instead</button></div>`;
   const F = s.found || [];
   const isOwned = h => { const { p } = hitP(h); return !!owned(p.osid ? { pid: p.osid, src: 'os', name: p.name, brand: p.brand } : { pid: p.id, src: 'db', name: p.name, brand: p.brand }); };
   const ready = F.filter(f => f.pick >= 0 && !isOwned(f.cands[f.pick]));
+  const sub = (h, p, f) => { const k = concKey(p) || f.conc; return [p.brand, k ? CONC[k].label : ''].filter(Boolean).join(' · '); };
   const one = (f, i) => {
-    const L = f.label, said = L ? [L.conc, L.ml ? L.ml + ' ml' : ''].filter(Boolean).join(' · ') : '';
-    if (f.pick >= 0 && !f.open) {
-      const h = f.cands[f.pick], { p, ref } = hitP(h), own = isOwned(h), k = concKey(p) || f.conc;
-      return `<div class="r found">${mount(p)}<span class="txt"><b>${esc(p.name)}</b><span>${esc([p.brand, k ? CONC[k].label : '', L && L.ml ? L.ml + ' ml' : ''].filter(Boolean).join(' · '))}</span></span>${own ? '<span class="owned">Owned</span>' : `<button class="mini" data-scanopen="${i}">Not this?</button>`}</div>`;
+    if (f.pick >= 0) {
+      const h = f.cands[f.pick], { p } = hitP(h), own = isOwned(h);
+      return `<div class="r found">${mount(p)}<span class="txt"><b>${esc(p.name)}</b><span>${esc(sub(h, p, f))}</span></span>${own ? '<span class="owned">Owned</span>' : `<button class="pm minus" data-scanminus="${i}" aria-label="Don't add ${esc(p.name)}">−</button>`}</div>`;
     }
-    const ask = L ? `Label says “${esc([L.brand, L.name].filter(Boolean).join(' '))}”${said ? ' · ' + esc(said) : ''}. Which one is it?` : 'Which one is it?';
-    return `<div class="foundq"><p class="mute">${ask}</p>${f.cands.map((h, j) => { const { p } = hitP(h); return `<button class="r pickr${j === f.pick ? ' on' : ''}" data-scanpick="${i}|${j}">${mount(p)}<span class="txt"><b>${esc(p.name)}</b><span>${esc([p.brand, h.conc].filter(Boolean).join(' · '))}</span></span></button>`; }).join('')}</div>`;
+    return `<div class="foundq"><p class="mute">${f.dropped ? 'Left out. Pick the right one, or skip it:' : 'Which one is yours?'}</p>${f.cands.map((h, j) => { const { p } = hitP(h); return `<div class="r pickr">${mount(p)}<span class="txt"><b>${esc(p.name)}</b><span>${esc(sub(h, p, f))}</span></span><button class="pm plus" data-scanpick="${i}|${j}" aria-label="Add ${esc(p.name)}">+</button></div>`; }).join('')}</div>`;
   };
   const n = ready.length;
-  return head(F.length > 1 ? `Found ${F.length} bottles` : 'Found it', F.some(f => f.pick < 0) ? 'Check the ones marked, then add.' : 'Read from the label.') + `<div class="rows">${F.map(one).join('')}</div>
-  ${s.missed ? `<p class="mute" style="margin-top:12px">${s.missed} photo${s.missed > 1 ? 's' : ''} couldn't be read. Try ${s.missed > 1 ? 'them' : 'it'} again with the label facing the camera.</p>` : ''}
-  <div class="acts">${n ? `<button class="btn p" data-act="addfound">${I.plus} ${n > 1 ? `Add all ${n}` : 'Add to collection'}</button>` : ''}<button class="btn" data-act="scan">${I.camera} More photos</button></div>`;
+  return head(F.length > 1 ? `Ready to add ${F.length} perfumes` : 'Ready to add', 'Tap − to leave one out, or + to choose the right one.') + `<div class="rows">${F.map(one).join('')}</div>
+  ${s.missed ? `<p class="mute" style="margin-top:12px">${s.missed} photo${s.missed > 1 ? 's' : ''} couldn't be matched. Try a clearer photo of the label.</p>` : ''}
+  <div class="acts">${n ? `<button class="btn p" data-act="addfound">${I.plus} ${n > 1 ? `Add ${n} to collection` : 'Add to collection'}</button>` : ''}<button class="btn" data-act="scan">${I.camera} More photos</button></div>`;
 }
 function sheetPick(s) {
   const C = col().filter(x => hasNotes(x.p));
@@ -1062,7 +1061,7 @@ async function scanFiles(files) {
     await Promise.all([0, 1].map(async () => { while (next < files.length) { const i = next++; out[i] = await scanOne(files[i]).catch(() => []); s.done++; if (st.sheet === s) renderSheet(); } }));
     if (st.sheet !== s) return; // closed while reading
     const found = out.flat(); const missed = out.filter(x => !x.length).length;
-    if (!found.length) throw new Error(files.length > 1 ? 'No perfume matched these photos. Try photos with the label facing the camera.' : 'No perfume matched this photo. Try again with the label facing the camera.');
+    if (!found.length) throw new Error(files.length > 1 ? 'We couldn\'t find these perfumes. Try clearer photos of the labels.' : 'We couldn\'t find this perfume. Try a clearer photo of the label.');
     openSheet({ kind: 'scan', found, missed });
   } catch (e) { openSheet({ kind: 'scan', state: 'err', msg: errMsg(e) }); }
 }
@@ -1134,8 +1133,8 @@ document.addEventListener('click', e => guard(async () => {
   if (d.tripplace) { const s2 = st.sheet, r = s2.res[+d.tripplace]; s2.place = { name: r.name, sub: [r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude }; return runTrip(); }
   if (d.conc && st.sheet && st.sheet.kind === 'perfume') { const R = resolveRef(st.sheet.ref); if (R && R.it) return setItemConc(R.it.id, d.conc); st.sheet.conc = d.conc; return renderSheet(); }
   if (d.hours) return openSheet({ kind: 'hours', id: d.hours, back: st.sheet });
-  if (d.scanopen !== undefined && st.sheet && st.sheet.found) { st.sheet.found[+d.scanopen].open = true; return renderSheet(); }
-  if (d.scanpick && st.sheet && st.sheet.found) { const [i, j] = d.scanpick.split('|').map(Number); const f = st.sheet.found[i]; f.pick = j; f.open = false; return renderSheet(); }
+  if (d.scanminus !== undefined && st.sheet && st.sheet.found) { const f = st.sheet.found[+d.scanminus]; f.pick = -1; f.dropped = true; return renderSheet(); }
+  if (d.scanpick && st.sheet && st.sheet.found) { const [i, j] = d.scanpick.split('|').map(Number); const f = st.sheet.found[i]; f.pick = j; f.dropped = false; return renderSheet(); }
   if (d.remove) { const it = st.items.find(x => x.id === d.remove); return openSheet({ kind: 'remove', id: d.remove, name: it ? it.name : 'this perfume', back: st.sheet }); }
   if (d.confirmremove) { closeSheet(); return removeItem(d.confirmremove); }
   if (d.fam) { st.fam = d.fam; return renderResults(); }
