@@ -858,8 +858,8 @@ function sheetScan(s) {
   const one = (f, i) => {
     const L = f.label, said = L ? [L.conc, L.ml ? L.ml + ' ml' : ''].filter(Boolean).join(' · ') : '';
     if (f.pick >= 0 && !f.open) {
-      const h = f.cands[f.pick], { p, ref } = hitP(h), own = isOwned(h);
-      return `<div class="r found">${mount(p)}<span class="txt"><b>${esc(p.name)}</b><span>${esc([p.brand, said || (f.conc ? CONC[f.conc].label : '')].filter(Boolean).join(' · '))}</span></span>${own ? '<span class="owned">Owned</span>' : `<button class="mini" data-scanopen="${i}">Not this?</button>`}</div>`;
+      const h = f.cands[f.pick], { p, ref } = hitP(h), own = isOwned(h), k = concKey(p) || f.conc;
+      return `<div class="r found">${mount(p)}<span class="txt"><b>${esc(p.name)}</b><span>${esc([p.brand, k ? CONC[k].label : '', L && L.ml ? L.ml + ' ml' : ''].filter(Boolean).join(' · '))}</span></span>${own ? '<span class="owned">Owned</span>' : `<button class="mini" data-scanopen="${i}">Not this?</button>`}</div>`;
     }
     const ask = L ? `Label says “${esc([L.brand, L.name].filter(Boolean).join(' '))}”${said ? ' · ' + esc(said) : ''}. Which one is it?` : 'Which one is it?';
     return `<div class="foundq"><p class="mute">${ask}</p>${f.cands.map((h, j) => { const { p } = hitP(h); return `<button class="r pickr${j === f.pick ? ' on' : ''}" data-scanpick="${i}|${j}">${mount(p)}<span class="txt"><b>${esc(p.name)}</b><span>${esc([p.brand, h.conc].filter(Boolean).join(' · '))}</span></span></button>`; }).join('')}</div>`;
@@ -985,10 +985,11 @@ async function matchBottle(b) {
     const hb = norm(h.brand), hn = toks(h.name).filter(x => !(hb && hb.split(' ').includes(x)));
     const got = L.filter(x => hn.includes(x)).length;
     const extra = hn.filter(x => !L.includes(x) && !B.split(' ').includes(x));
-    let v = got / Math.max(L.length, 1) * 3 - extra.length * .5 - extra.filter(x => VARIANT.has(x)).length * .6; // "Sauvage" is not "Sauvage Elixir"
-    if (B && hb && (hb === B || hb.includes(B) || B.includes(hb))) v += 2; else if (B) v -= 1;
+    let v = got / Math.max(L.length, 1) * 3 - (L.length - got) * 1 - extra.length * .8 - extra.filter(x => VARIANT.has(x)).length * .6; // "Sauvage" is not "Sauvage Elixir"
+    const sameBrand = !B || !hb || hb === B || hb.includes(B) || B.includes(hb) || hb.split(' ')[0] === B.split(' ')[0];
+    v += B && hb && sameBrand ? 2 : sameBrand ? 0 : -3; // another house's perfume is never the one on your label
     const hk = concKey({ conc: h.conc, name: h.name });
-    if (want && hk) v += hk === want ? 1 : -.7; else if (!want && hk === 'edp') v += .3; // most bottles are EDP when the label doesn't say
+    if (want && hk) v += hk === want ? 1.5 : -2; else if (!want && hk === 'edp') v += .3; // the strength must match the label; most bottles are EDP when it doesn't say
     return v;
   };
   const base = [b.brand, b.name].filter(Boolean).join(' ');
@@ -997,7 +998,11 @@ async function matchBottle(b) {
   let hits = lists.flat(); if (!hits.length) hits = await osSearch(b.name).catch(() => []);
   const seen = new Set(); hits = hits.filter(h => !seen.has(h.id) && seen.add(h.id));
   const ranked = hits.map(h => ({ ...h, via: 'label', ls: score(h) })).sort((x, y) => y.ls - x.ls).slice(0, 4);
-  const sure = ranked.length > 0 && ranked[0].ls >= 4 && (!ranked[1] || ranked[0].ls - ranked[1].ls >= .6);
+  // Sure only when the name matches clearly and, if the label shows a strength, the match is that same strength.
+  const topK = ranked[0] && concKey({ conc: ranked[0].conc, name: ranked[0].name });
+  const topBrand = ranked[0] && norm(ranked[0].brand), LB = norm(b.brand);
+  const brandOk = !LB || !topBrand || topBrand.includes(LB) || LB.includes(topBrand) || topBrand.split(' ')[0] === LB.split(' ')[0];
+  const sure = ranked.length > 0 && ranked[0].ls >= 4 && (!ranked[1] || ranked[0].ls - ranked[1].ls >= .6) && !(want && topK && topK !== want) && brandOk;
   return { label: b, cands: ranked, pick: sure ? 0 : -1, conc: want };
 }
 async function scanOne(file) {
@@ -1028,7 +1033,7 @@ async function scanFiles(files) {
 const scanFile = f => scanFiles([f]);
 async function addFound(f) {
   const h = f.cands[f.pick]; if (!h) return;
-  const { p, ref } = hitP(h); const k = f.conc || concKey(p); const custom = k ? { conc: CONC[k].label } : null;
+  const { p, ref } = hitP(h); const k = concKey(p) || f.conc; const custom = k ? { conc: CONC[k].label } : null; // the bottle you picked; the label's strength if the match doesn't list one
   if (ref.startsWith('db:')) await addItem({ src: 'db', pid: p.id, name: p.name, brand: p.brand, custom });
   else await addItem({ src: 'os', pid: p.osid, name: p.name, brand: p.brand, custom });
 }
