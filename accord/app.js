@@ -210,7 +210,7 @@ function recAccords(rec) {
 function recToP(rec) {
   const brand = String(brandOf(rec)); const nn = recNotes(rec); const g = String(rec.gender || '').toLowerCase();
   return { id: 'os:' + rec.id, osid: rec.id, src: 'os', name: stripBrand(rec.name, brand), brand, year: rec.year || '', conc: rec.concentration || '',
-    top: nn.top.map(n => n.name), heart: nn.heart.map(n => n.name), base: nn.base.map(n => n.name), noteMeta: nn, accords: recAccords(rec),
+    top: nn.top.map(n => n.name), heart: nn.heart.map(n => n.name), base: nn.base.map(n => n.name), noteMeta: nn, accords: recAccords(rec), perf: rec.performance || null,
     img: imgUrl((rec.images && (rec.images.bottle || rec.images)) || rec.thumbnail_url), aud: /wom|fem/.test(g) ? 'f' : /^men|male/.test(g) ? 'm' : 'u' };
 }
 async function osRecord(id) {
@@ -238,6 +238,7 @@ function pOfItem(it) {
   if (it.src === 'db' && BYID[it.pid]) p = BYID[it.pid];
   else if (it.src === 'custom') { const c = it.custom || {}; p = { id: 'c:' + it.id, src: 'u', name: it.name, brand: it.brand || '', conc: c.conc || '', year: c.year || '', top: c.top || [], heart: c.heart || [], base: c.base || [], aud: 'u' }; }
   else { p = OS_REC.get(it.pid); if (!p) { p = { id: 'os:' + it.pid, osid: it.pid, src: 'os', name: it.name, brand: it.brand || '', conc: '', top: [], heart: [], base: [], aud: 'u', loading: true }; loadRec(it.pid); } }
+  if (it.src !== 'custom' && it.custom && it.custom.conc) p = { ...p, conc: it.custom.conc };
   REG.set(p.id, p); return p;
 }
 const REC_FAIL = new Set();
@@ -294,7 +295,9 @@ function wxWeights() { if (!st.wx) { const w = [0, 0, 0, 0]; w[curSeason()] = 1;
 function fitNow(p) {
   const P = profile(p); const w = wxWeights(); let f = w.reduce((s, x, i) => s + x * P.seas[i], 0) / w.reduce((s, x) => s + x, 0);
   if (st.wx && st.wx.hum > 70 && st.wx.feels > 24) f -= .3 * Math.max(0, P.heavy - .5) + .2 * (P.v.gourmand || 0);
-  f *= tod() === 'day' ? .5 + P.day : 1.5 - P.day; return f;
+  f *= tod() === 'day' ? .5 + P.day : 1.5 - P.day;
+  if (st.wx) { const sg = strengthOf(p); if (st.wx.feels >= 28) f -= .14 * (sg - .4); else if (st.wx.feels < 18) f += .08 * (sg - .4); }
+  return f;
 }
 function fitWord(p) {
   const P = profile(p), f = fitNow(p), t = st.wx ? st.wx.feels : null, night = tod() === 'night';
@@ -303,11 +306,54 @@ function fitWord(p) {
     const why = t != null && t >= 27 && P.heavy < .4 ? 'light enough for this warmth' : t != null && t < 18 && P.heavy > .55 ? 'rich enough for the cool air' : night && P.day < .45 ? 'made for the evening' : !night && P.day > .55 ? 'made for daytime' : 'suits the weather right now';
     return ['Great now', '', why];
   }
-  const why = t != null && t >= 27 && P.heavy > .62 ? 'too heavy for this heat' : t != null && t >= 27 && st.wx.hum > 70 && (P.v.gourmand || 0) > .18 ? 'sweet notes turn cloying in humidity' : t != null && t < 16 && P.heavy < .32 ? 'too light for the cold' : night && P.day > .62 ? 'better in daytime' : !night && P.day < .38 ? 'better for the evening' : 'fine for today';
+  const why = t != null && t >= 28 && strengthOf(p) >= .8 ? CONC[concKey(p)].label + ' strength is a lot in this heat; one spray at most' : t != null && t >= 27 && P.heavy > .62 ? 'too heavy for this heat' : t != null && t >= 27 && st.wx.hum > 70 && (P.v.gourmand || 0) > .18 ? 'sweet notes turn cloying in humidity' : t != null && t < 16 && P.heavy < .32 ? 'too light for the cold' : night && P.day > .62 ? 'better in daytime' : !night && P.day < .38 ? 'better for the evening' : 'fine for today';
   return f >= .44 ? ['Works today', 'ok', why] : ['Save for later', 'no', why];
 }
 const feelWord = () => { if (!st.wx) return ''; const t = st.wx.feels; return (t >= 32 ? 'Hot' : t >= 27 ? 'Warm' : t >= 21 ? 'Mild' : t >= 15 ? 'Cool' : 'Cold') + (st.wx.hum > 70 && t > 24 ? ' and humid' : '') + (st.wx.day ? ' day' : ' evening'); };
 const wxTip = () => { if (!st.wx) return ''; const t = st.wx.feels; return t >= 28 && st.wx.hum > 70 ? 'Go fresh and light, 1–2 sprays, on clothes rather than hot skin.' : t >= 28 ? 'Fresh and woody scents last best; reapply at midday.' : t >= 20 ? 'Almost anything works; medium scents shine at 2–3 sprays.' : t >= 12 ? 'Warm, spicy and woody scents bloom in cool air.' : 'Rich amber, vanilla, oud and leather come through best.'; };
+
+/* ---------- strength and how long it lasts ----------
+   Start from the concentration's typical oil share and wear time, then adjust for
+   the notes (rich base notes last, citrus and fresh notes fly off), the weather
+   (heat and humidity shorten wear, cool air lengthens it) and OurScent's own
+   longevity estimate for that perfume when we have it. */
+const CONC = {
+  fraiche: { label: 'Eau Fraîche', oil: '1–3%', hours: 1.5, rank: 0 },
+  edc: { label: 'Cologne', oil: '2–5%', hours: 2.5, rank: 1 },
+  edt: { label: 'EDT', oil: '5–15%', hours: 4, rank: 2 },
+  edp: { label: 'EDP', oil: '15–20%', hours: 6.5, rank: 3 },
+  parfum: { label: 'Parfum', oil: '20–30%', hours: 8, rank: 4 },
+  extrait: { label: 'Extrait', oil: '20–40%', hours: 9, rank: 5 },
+  elixir: { label: 'Elixir', oil: 'about 20–30%', hours: 9, rank: 5 },
+  oil: { label: 'Perfume oil', oil: '15–30%, no alcohol', hours: 10, rank: 5 }
+};
+const CONC_ORDER = ['edc', 'edt', 'edp', 'parfum', 'extrait', 'elixir', 'oil'];
+function concKey(p) {
+  const by = x => /extrait/.test(x) ? 'extrait' : /elixir/.test(x) ? 'elixir' : /attar|perfume oil|\boil\b/.test(x) ? 'oil' : /\beau fraiche\b|^fraiche$/.test(x) ? 'fraiche'
+    : /eau de toilette|\bedt\b/.test(x) ? 'edt' : /eau de cologne|\bedc\b|\bcologne\b/.test(x) ? 'edc' : /eau de parfum|\bedp\b/.test(x) ? 'edp' : /\bparfum\b|\bpure perfume\b/.test(x) ? 'parfum' : null;
+  return by(norm(p.conc || '')) || by(norm(p.name || ''));
+}
+const OS_LONG = [0.6, 0.8, 1, 1.2, 1.4]; // OurScent scale: very weak … eternal
+function lasting(p, rec) {
+  const known = concKey(p); const k = known || 'edp'; const C = CONC[k];
+  const P = hasNotes(p) ? profile(p) : null; const heavy = P ? P.heavy : .5;
+  const why = [`${C.label}: usually ${C.oil} perfume oil${k === 'oil' ? '' : ', the rest mostly alcohol'}, about ${C.hours} hours as a starting point${known ? '' : ' (strength not listed, so EDP is assumed)'}.`];
+  let h = C.hours;
+  const noteF = .7 + .6 * heavy; h *= noteF;
+  const fams = P ? P.dom.slice(0, 2).map(([a]) => ACC[a][0].toLowerCase()).join(' and ') : '';
+  if (P) why.push(noteF >= 1.05 ? `Rich ${fams} notes hold on longer: +${Math.round((noteF - 1) * 100)}%.` : noteF <= .95 ? `Light ${fams} notes fade sooner: −${Math.round((1 - noteF) * 100)}%.` : `Balanced ${fams} notes: no change.`);
+  const pl = rec && rec.perf && rec.perf.longevity; const perf = pl && pl.options && pl.options[0];
+  if (perf >= 1 && perf <= 5) { const m = (1 + OS_LONG[perf - 1]) / 2; h *= m; const lab = ((pl.labels || {}).en || [])[0] || ''; if (Math.abs(m - 1) > .01) why.push(`OurScent rates its longevity “${lab}”: ${m > 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%.`); }
+  let heat = 0;
+  if (st.wx) { const t = st.wx.feels; const wf = t >= 30 ? .85 : t >= 26 && st.wx.hum > 70 ? .9 : t < 15 ? 1.1 : 1; h *= wf; heat = t >= 28 ? 1 : 0; if (wf !== 1) why.push(`${t}° today: ${wf < 1 ? 'warmth makes it evaporate faster' : 'cool air slows evaporation'}, ${wf < 1 ? '−' : '+'}${Math.round(Math.abs(1 - wf) * 100)}%.`); }
+  const lo = Math.max(1, Math.round(h * .8)), hi = Math.max(lo + 1, Math.round(h * 1.2));
+  const ps = C.rank / 5 * .6 + heavy * .4;
+  const proj = ps < .35 ? 'Stays close to the skin' : ps < .6 ? 'Moderate: noticed at arm’s length' : 'Strong: fills a room for the first hour';
+  const sprays = k === 'oil' ? (heat ? '1–2 dabs' : '2–3 dabs') : C.rank <= 1 ? (heat ? '3–4 sprays' : '4–6 sprays') : C.rank === 2 ? (heat ? '2–3 sprays' : '3–4 sprays') : C.rank === 3 ? (heat ? '1–2 sprays' : '2–3 sprays') : (heat ? '1 spray' : '1–2 sprays');
+  const topMin = Math.round(15 + 15 * (1 - heavy)), heartEnd = Math.max(1.5, Math.round(h * .45 * 2) / 2);
+  return { key: k, known: !!known, C, lo, hi, hours: h, proj, sprays, why, topMin, heartEnd };
+}
+const strengthOf = p => CONC[concKey(p) || 'edp'].rank / 5;
 
 /* ---------- what suits this person ---------- */
 function audOk(p) { const s = (st.prof && st.prof.suggest) || 'a'; return s === 'a' || p.aud === 'u' || p.aud === s; }
@@ -475,7 +521,7 @@ function viewLayer() {
   if (a && b) {
     const r = pair(a.p, b.p), s = story(a.p, b.p);
     html += `<div class="result"><div class="ring"><span class="n" style="color:${r.verdict[1]}">${r.s}</span><div><b>${r.verdict[0]}</b><span class="mute small">out of 100</span></div></div>
-    <ul class="why">${r.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul><div class="how">${esc(r.how)}</div>
+    <ul class="why">${r.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul><div class="how">${esc(r.how)}</div><div class="how">${esc(layerStrength(a.p, b.p))}</div>
     <h3 style="font-size:22px;margin-bottom:12px">How it will smell</h3>
     <ol class="tl">${s.steps.map(([t, w, d]) => `<li><b>${t}</b><small>${w}</small><p>${esc(d)}</p></li>`).join('')}</ol><p class="overall">${esc(s.overall)}</p></div>`;
   }
@@ -485,6 +531,11 @@ function viewLayer() {
   return html;
 }
 
+function layerStrength(a, b) {
+  const A = lasting(a), B = lasting(b);
+  const [x, y, X, Y] = A.C.rank > B.C.rank || (A.C.rank === B.C.rank && A.hours >= B.hours) ? [a, b, A, B] : [b, a, B, A];
+  return `Strength: spray ${x.name} (${X.C.label}, ${X.sprays}) first, then ${y.name} (${Y.C.label}, ${Y.sprays}) over it. ${y.name} fades after about ${Y.hi} hours; ${x.name} carries the blend to about ${X.hi} hours.`;
+}
 const MOOD = { citrus: 'Bright & citrusy', fresh: 'Fresh & clean', green: 'Green & crisp', aromatic: 'Barbershop fresh', fruity: 'Fruity', floral: 'Flowery', freshspice: 'Peppery & lively', powdery: 'Soft & powdery', musk: 'Clean & musky', woody: 'Bold & woody', earthy: 'Earthy & mossy', warmspice: 'Warm & spicy', leather: 'Leathery & rugged', gourmand: 'Sweet & cosy', amber: 'Warm amber glow', smoky: 'Smoky & dark', oud: 'Rich oud' };
 // What a partner adds to a perfume: the strongest accord it brings that the first one lacks.
 function moodOf(base, q) { const B = profile(base).v; const Q = profile(q).dom; const add = Q.find(([k, x]) => x > .1 && (B[k] || 0) < .08) || Q[0]; return add ? (MOOD[add[0]] || ACC[add[0]][0]) : ''; }
@@ -542,14 +593,21 @@ function sheetPerfume(s) {
   <h4 class="wl">Weather &amp; season</h4><div class="wear w4">${seasons.map(wtile).join('')}</div>
   <h4 class="wl">Time of day</h4><div class="wear w2">${times.map(wtile).join('')}</div>
   <h4 class="wl">Right now${st.wx ? ' in ' + esc((st.prof.city || '').split(',')[0]) + ' · ' + st.wx.feels + '°' : ''}</h4><p class="nowline"><span class="tag ${fc}">${fw}</span> ${esc(why[0].toUpperCase() + why.slice(1))}.</p></div>`;
+  const pk = s.conc ? { ...p, conc: CONC[s.conc].label } : p; const L = lasting(pk, rec);
+  h += `<div class="blk"><h3>How long it lasts</h3>
+  <h4 class="wl">Strength${it ? '' : ' of your bottle'}</h4><div class="chips concs">${CONC_ORDER.map(k => `<button data-conc="${k}" aria-pressed="${L.key === k && (L.known || !!s.conc)}">${CONC[k].label}</button>`).join('')}</div>
+  ${L.known || s.conc ? '' : '<p class="note">The strength isn’t listed for this one. Tap the one on your bottle.</p>'}
+  <div class="last"><div class="big">${L.lo}–${L.hi}<small> hours</small></div><div><b>${esc(L.proj)}</b><span>${esc(L.sprays)} ${st.wx ? 'in today’s weather' : 'is plenty'}.</span></div></div>
+  <details class="howcalc"><summary>How we worked this out</summary><ul>${L.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul><p class="mute small">Skin, clothes and how you spray also change wear time, so treat this as a close guide.</p></details></div>`;
+  const fmtH = x => x < 1 ? Math.round(x * 60) + ' minutes' : (Number.isInteger(x) ? x : x.toFixed(1)) + ' hours';
   const T = meta && (meta.top.length + meta.heart.length + meta.base.length) ? meta : { top: p.top.map(n => ({ name: n })), heart: p.heart.map(n => ({ name: n })), base: p.base.map(n => ({ name: n })) };
   const rid = p.osid || OSID[p.id] || (OS_MATCH.get(p.id) || {}).id;
   const waiting = !meta && rid && !REC_FAIL.has(rid);
   const tile = n => `<div class="nt" title="${esc(n.credit || n.name)}"><div class="ni">${n.img ? `<img src="${esc(n.img)}" alt="${esc(n.name)}" decoding="async" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:this.alt[0]||''}))">` : waiting ? '<i class="shim"></i>' : `<span>${esc(n.name[0] || '')}</span>`}</div>${esc(n.name)}</div>`;
-  const tiers = [['Top notes', 'first 30 minutes', T.top], ['Heart (middle) notes', '30 minutes to 3 hours', T.heart], ['Base notes', '3 hours on', T.base]].filter(x => x[2].length);
+  const tiers = [['Top notes', `first ${L.topMin} minutes`, T.top], ['Heart (middle) notes', `${L.topMin} minutes to ${fmtH(L.heartEnd)}`, T.heart], ['Base notes', `${fmtH(L.heartEnd)} to about ${L.hi} hours`, T.base]].filter(x => x[2].length);
   const creds = [...new Set([...T.top, ...T.heart, ...T.base].filter(n => n.img && n.credit).map(n => n.name + ': ' + n.credit))];
   h += `<div class="blk"><h3>Notes</h3>${tiers.map(([t, w, a]) => `<div class="tier"><h4>${t}<small>${w}</small></h4><div class="notes">${a.map(tile).join('')}</div></div>`).join('')}
-  ${creds.length ? `<details class="credits"><summary>Ingredient photo credits</summary>${creds.map(esc).join('<br>')}</details>` : ''}${meta ? '<p class="credits">Notes and photos from OurScent.</p>' : ''}</div>`;
+  ${creds.length ? `<details class="credits"><summary>Ingredient photo credits</summary>${creds.map(esc).join('<br>')}</details>` : ''}</div>`;
   const others = col().filter(x => hasNotes(x.p) && x.p.id !== p.id && (!it || x.it.id !== it.id));
   if (others.length) {
     const top = others.map(x => ({ x, r: pair(p, x.p) })).sort((a, b) => b.r.raw - a.r.raw).slice(0, 3);
@@ -706,9 +764,17 @@ async function scanFile(file) {
 /* ---------- adding from a reference ---------- */
 async function addRef(ref) {
   const R = resolveRef(ref); if (!R) return;
-  const { p } = R;
-  if (ref.startsWith('db:')) await addItem({ src: 'db', pid: p.id, name: p.name, brand: p.brand });
-  else await addItem({ src: 'os', pid: p.osid, name: p.name, brand: p.brand });
+  const { p } = R; const pick = st.sheet && st.sheet.kind === 'perfume' && st.sheet.ref === ref && st.sheet.conc;
+  const k = pick || concKey(p); const custom = k ? { conc: CONC[k].label } : null;
+  if (ref.startsWith('db:')) await addItem({ src: 'db', pid: p.id, name: p.name, brand: p.brand, custom });
+  else await addItem({ src: 'os', pid: p.osid, name: p.name, brand: p.brand, custom });
+}
+async function setItemConc(id, k) {
+  const it = st.items.find(x => x.id === id); if (!it) return;
+  const custom = { ...(it.custom || {}), conc: CONC[k].label };
+  if (st.sb) { const { error } = await st.sb.from('collection').update({ custom }).eq('id', id); if (error) throw error; }
+  it.custom = custom; if (!st.sb) LS.set('accord.items', st.items); cacheNow();
+  toast('Strength set to ' + CONC[k].label); render(); renderSheet();
 }
 
 /* ---------- gate: sign in, sign up, onboarding ---------- */
@@ -750,6 +816,7 @@ document.addEventListener('click', e => guard(async () => {
   if (d.item) return openSheet({ kind: 'perfume', ref: 'item:' + d.item });
   if (d.open) return openSheet({ kind: 'perfume', ref: d.open });
   if (d.add) { t.disabled = true; await addRef(d.add); return; }
+  if (d.conc && st.sheet && st.sheet.kind === 'perfume') { const R = resolveRef(st.sheet.ref); if (R && R.it) return setItemConc(R.it.id, d.conc); st.sheet.conc = d.conc; return renderSheet(); }
   if (d.remove) { const it = st.items.find(x => x.id === d.remove); return openSheet({ kind: 'remove', id: d.remove, name: it ? it.name : 'this perfume', back: st.sheet }); }
   if (d.confirmremove) { closeSheet(); return removeItem(d.confirmremove); }
   if (d.fam) { st.fam = d.fam; return renderResults(); }
