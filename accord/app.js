@@ -11,6 +11,7 @@ async function getJSON(u, ms = 8000) { const c = new AbortController(); const t 
 
 /* ---------- icons ---------- */
 const I = {
+  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-7.5-10.3A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.6c0 5.7-7.5 10.3-7.5 10.3z"/></svg>',
   bottle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="8" width="12" height="13" rx="3"/><path d="M10 8V5.5h4V8M9 3h6v2.5H9z"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>',
   layer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg>',
@@ -33,7 +34,7 @@ const DAY_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const NIGHT_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/></svg>';
 
 /* ---------- state ---------- */
-const st = { sb: null, user: null, prof: null, items: [], tab: 'collection', q: '', fam: 'all', layer: [null, null], wx: null, sheet: null, booting: true };
+const st = { sb: null, user: null, prof: null, items: [], favs: [], colView: 'all', tab: 'collection', q: '', fam: 'all', layer: [null, null], wx: null, sheet: null, booting: true };
 
 /* ---------- small helpers ---------- */
 let toastT;
@@ -73,15 +74,16 @@ async function initBackend() {
 async function loadData() {
   if (st.sb) {
     if (!st.user) { st.prof = null; st.items = []; return; }
-    const [p, c] = await Promise.all([
+    const [p, c, fv] = await Promise.all([
       st.sb.from('profiles').select('*').eq('id', st.user.id).maybeSingle(),
-      st.sb.from('collection').select('*').order('added_at', { ascending: false })
+      st.sb.from('collection').select('*').order('added_at', { ascending: false }),
+      st.sb.from('favorites').select('*').order('added_at', { ascending: false })
     ]);
     if (p.error) throw p.error; if (c.error) throw c.error;
-    st.prof = p.data; st.items = c.data || [];
-    LS.set('accord.cache', { uid: st.user.id, prof: st.prof, items: st.items });
+    st.prof = p.data; st.items = c.data || []; st.favs = (!fv.error && fv.data) || [];
+    cacheNow();
   } else {
-    st.prof = LS.get('accord.profile', null); st.items = LS.get('accord.items', []);
+    st.prof = LS.get('accord.profile', null); st.items = LS.get('accord.items', []); st.favs = LS.get('accord.favs', []);
   }
 }
 async function saveProfile(patch) {
@@ -92,7 +94,7 @@ async function saveProfile(patch) {
   } else LS.set('accord.profile', p);
   st.prof = p; LS.set('accord.theme', p.theme || 'system'); applyTheme(); cacheNow();
 }
-function cacheNow() { if (st.sb && st.user) LS.set('accord.cache', { uid: st.user.id, prof: st.prof, items: st.items }); }
+function cacheNow() { if (st.sb && st.user) LS.set('accord.cache', { uid: st.user.id, prof: st.prof, items: st.items, favs: st.favs }); }
 function owned(x) {
   const k = norm((x.name || '') + ' ' + (x.brand || ''));
   return st.items.find(it => (x.pid && it.pid === x.pid && it.src === x.src) || norm(it.name + ' ' + (it.brand || '')) === k) || null;
@@ -109,9 +111,38 @@ async function addItem(x) {
   }
   cacheNow(); toast(x.name + ' added to your collection'); render(); if (st.sheet) renderSheet();
 }
+/* ---------- favourites (owned or not) ---------- */
+// key for a perfume page reference: db:<id>, os:<id>, or item:<collection id> for perfumes added by hand
+function favKey(ref) {
+  const R = resolveRef(ref); if (!R) return null; const { p, it } = R;
+  if (it && it.src === 'custom') return { src: 'custom', pid: it.id, name: p.name, brand: p.brand };
+  if (p.osid) return { src: 'os', pid: p.osid, name: p.name, brand: p.brand };
+  return { src: 'db', pid: p.id, name: p.name, brand: p.brand };
+}
+const isFav = k => !!(k && st.favs.find(f => f.src === k.src && f.pid === k.pid));
+const favOfItem = it => it.src === 'custom' ? { src: 'custom', pid: it.id } : { src: it.src, pid: it.pid };
+const favRef = f => f.src === 'custom' ? 'item:' + f.pid : f.src + ':' + f.pid;
+async function toggleFav(ref) {
+  const k = favKey(ref); if (!k) return;
+  const on = st.favs.find(f => f.src === k.src && f.pid === k.pid);
+  if (on) {
+    st.favs = st.favs.filter(f => f !== on);
+    if (st.sb) { const { error } = await st.sb.from('favorites').delete().eq('id', on.id); if (error) { st.favs.unshift(on); throw error; } }
+  } else {
+    const row = { ...k };
+    if (st.sb) { const { data, error } = await st.sb.from('favorites').insert(row).select().single(); if (error) throw error; st.favs.unshift(data); }
+    else { row.id = 'f' + Date.now().toString(36); row.added_at = new Date().toISOString(); st.favs.unshift(row); }
+  }
+  if (!st.sb) LS.set('accord.favs', st.favs); cacheNow();
+  toast(on ? 'Removed from favourites' : 'Added to favourites');
+  renderSheet(); render();
+}
+const favBadge = on => on ? `<span class="favdot" aria-label="Favourite">${I.heart}</span>` : '';
+
 async function removeItem(id) {
   if (st.sb) { const { error } = await st.sb.from('collection').delete().eq('id', id); if (error) throw error; }
   st.items = st.items.filter(x => x.id !== id); if (!st.sb) LS.set('accord.items', st.items);
+  const fc = st.favs.find(f => f.src === 'custom' && f.pid === id); if (fc) { st.favs = st.favs.filter(f => f !== fc); if (st.sb) await st.sb.from('favorites').delete().eq('id', fc.id); else LS.set('accord.favs', st.favs); }
   st.layer = st.layer.map(r => r && r.id === id ? null : r);
   cacheNow(); toast('Removed from your collection'); render();
 }
@@ -335,9 +366,15 @@ function viewCollection() {
   }
   if (!C.length) return html + `<div class="empty"><h3>Start your collection</h3><p class="mute">Add the perfumes you own. Accord will tell you what to wear today and what layers well.</p>
    <div class="stack"><button class="btn p full" data-act="add-search">${I.search} Search for a perfume</button><button class="btn full" data-act="scan">${I.camera} Scan a bottle</button><button class="btn full" data-act="manual">${I.pen} Add by hand</button></div></div>`;
-  html += `<div class="sh"><h2>All perfumes</h2><span class="mute">${C.length} ${C.length === 1 ? 'bottle' : 'bottles'}</span></div>
-  <div class="grid"><button class="card addcard" data-act="add"><div class="mount">${I.plus}<span>Add a perfume</span></div></button>
-  ${C.map(x => `<button class="card" data-item="${esc(x.it.id)}">${mount(x.p)}<b>${esc(x.p.name)}</b><span>${esc(x.p.brand)}</span></button>`).join('')}</div>`;
+  const nf = st.favs.length;
+  html += `<div class="seg viewseg" role="tablist"><button data-colview="all" aria-pressed="${st.colView !== 'fav'}">All perfumes <span class="cnt">${C.length}</span></button><button data-colview="fav" aria-pressed="${st.colView === 'fav'}"><span class="hearticon">${I.heart}</span> Favourites <span class="cnt">${nf}</span></button></div>`;
+  if (st.colView === 'fav') {
+    if (!nf) return html + `<div class="empty"><h3>No favourites yet</h3><p class="mute">Open any perfume and tap the heart. It turns red and the perfume appears here, whether you own it or not.</p></div>`;
+    const F = st.favs.map(f => { const R = resolveRef(favRef(f)); return R && { f, p: R.p, own: !!R.it }; }).filter(Boolean);
+    return html + `<div class="grid">${F.map(x => `<button class="card" data-open="${esc(favRef(x.f))}">${mount(x.p)}${favBadge(true)}<b>${esc(x.p.name || x.f.name)}</b><span>${esc(x.p.brand || x.f.brand || '')}${x.own ? '' : ' · not owned'}</span></button>`).join('')}</div>`;
+  }
+  html += `<div class="grid"><button class="card addcard" data-act="add"><div class="mount">${I.plus}<span>Add a perfume</span></div></button>
+  ${C.map(x => `<button class="card" data-item="${esc(x.it.id)}">${mount(x.p)}${favBadge(isFav(favOfItem(x.it)))}<b>${esc(x.p.name)}</b><span>${esc(x.p.brand)}</span></button>`).join('')}</div>`;
   return html;
 }
 
@@ -451,7 +488,7 @@ function sheetPerfume(s) {
   const meta = rec && rec.noteMeta; const img = p.img || (rec && rec.img) || IMG.get(p.id);
   const pp = img ? { ...p, img } : p;
   let h = `<div style="display:flex;justify-content:flex-end;margin-bottom:-36px;position:relative;z-index:2"><button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>
-  <div class="hero">${mount(pp)}</div><div class="ptitle"><p class="eyebrow">${esc(p.brand)}</p><h2>${esc(p.name)}</h2><p>${esc([p.conc, p.year, AUDN[p.aud] || ''].filter(Boolean).join(' · '))}</p></div>
+  <div class="hero">${mount(pp)}</div><div class="ptitle"><div><p class="eyebrow">${esc(p.brand)}</p><h2>${esc(p.name)}</h2><p>${esc([p.conc, p.year, AUDN[p.aud] || ''].filter(Boolean).join(' · '))}</p></div>${(() => { const on = isFav(favKey(s.ref)); return `<button class="heart${on ? ' on' : ''}" data-fav="${esc(s.ref)}" aria-pressed="${on}" aria-label="${on ? 'Remove from favourites' : 'Add to favourites'}">${I.heart}</button>`; })()}</div>
   <div class="acts">${it ? `<button class="btn" data-remove="${esc(it.id)}">Remove from collection</button>` : `<button class="btn a" data-add="${esc(s.ref)}">${I.plus} Add to collection</button>`}</div>`;
   if (!P) return h + (p.loading ? `<div class="blk"><div class="r" style="padding:0"><span class="spin"></span><span class="mute small">Loading notes…</span></div></div>` : `<p class="mute">No notes for this perfume yet.</p>`);
   const acc = (rec && rec.accords) || p.accords || P.dom.slice(0, 7).map(([k, x]) => ({ name: ACC[k][0], w: x / P.dom[0][1], c: ACC[k][1] }));
@@ -606,6 +643,8 @@ document.addEventListener('click', e => guard(async () => {
   if (d.remove) { const it = st.items.find(x => x.id === d.remove); return openSheet({ kind: 'remove', id: d.remove, name: it ? it.name : 'this perfume', back: st.sheet }); }
   if (d.confirmremove) { closeSheet(); return removeItem(d.confirmremove); }
   if (d.fam) { st.fam = d.fam; return renderResults(); }
+  if (d.fav) { t.classList.toggle('on'); return toggleFav(d.fav); }
+  if (d.colview) { st.colView = d.colview; return render(); }
   if (d.slot) return openSheet({ kind: 'pick', slot: +d.slot });
   if (d.pickslot) { const [i, id] = d.pickslot.split('|'); st.layer[+i] = { id }; closeSheet(); return render(); }
   if (d.pair) { const [a, b] = d.pair.split('|'); st.layer = [{ id: a }, { id: b }]; closeSheet(); return go('layer'); }
@@ -689,7 +728,7 @@ async function start() {
   // Open instantly from the copy saved on this device, then refresh in the background.
   const cached = CFG.supabaseUrl ? LS.get('accord.cache', null) : null;
   if (cached && cached.prof && cached.prof.age && cached.prof.gender) {
-    st.prof = cached.prof; st.items = cached.items || []; applyTheme();
+    st.prof = cached.prof; st.items = cached.items || []; st.favs = cached.favs || []; applyTheme();
     const t = location.hash.slice(1); if (TABS.some(x => x[0] === t)) st.tab = t;
     shell(); render(); loadWeather();
   }

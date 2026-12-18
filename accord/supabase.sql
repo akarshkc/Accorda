@@ -33,3 +33,19 @@ create policy "own collection" on public.collection
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create unique index if not exists collection_one_each
   on public.collection (user_id, src, coalesce(pid, lower(name)));
+
+-- Favourites: perfumes a person has hearted, owned or not.
+create table if not exists public.favorites (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  pid text not null,
+  src text not null check (src in ('db','os','custom')),
+  name text,
+  brand text,
+  added_at timestamptz default now()
+);
+alter table public.favorites enable row level security;
+drop policy if exists "own favorites" on public.favorites;
+create policy "own favorites" on public.favorites
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create unique index if not exists favorites_one_each on public.favorites (user_id, src, pid);
