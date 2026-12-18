@@ -295,9 +295,14 @@ function fitNow(p) {
   f *= tod() === 'day' ? .5 + P.day : 1.5 - P.day; return f;
 }
 function fitWord(p) {
-  const P = profile(p), f = fitNow(p), t = st.wx ? st.wx.feels : null;
-  const why = t != null && t >= 27 && P.heavy > .62 ? 'too heavy for this heat' : t != null && t >= 27 && st.wx.hum > 70 && (P.v.gourmand || 0) > .18 ? 'sweet notes turn cloying in humidity' : t != null && t < 16 && P.heavy < .32 ? 'too light for the cold' : tod() === 'night' && P.day > .62 ? 'better in daytime' : tod() === 'day' && P.day < .38 ? 'better for the evening' : f >= .58 ? 'suits the weather right now' : 'fine for today';
-  return f >= .58 ? ['Great now', '', why] : f >= .44 ? ['Works today', 'ok', why] : ['Save for later', 'no', why];
+  const P = profile(p), f = fitNow(p), t = st.wx ? st.wx.feels : null, night = tod() === 'night';
+  if (f >= .58) {
+    // a reason that agrees with "Great now"
+    const why = t != null && t >= 27 && P.heavy < .4 ? 'light enough for this warmth' : t != null && t < 18 && P.heavy > .55 ? 'rich enough for the cool air' : night && P.day < .45 ? 'made for the evening' : !night && P.day > .55 ? 'made for daytime' : 'suits the weather right now';
+    return ['Great now', '', why];
+  }
+  const why = t != null && t >= 27 && P.heavy > .62 ? 'too heavy for this heat' : t != null && t >= 27 && st.wx.hum > 70 && (P.v.gourmand || 0) > .18 ? 'sweet notes turn cloying in humidity' : t != null && t < 16 && P.heavy < .32 ? 'too light for the cold' : night && P.day > .62 ? 'better in daytime' : !night && P.day < .38 ? 'better for the evening' : 'fine for today';
+  return f >= .44 ? ['Works today', 'ok', why] : ['Save for later', 'no', why];
 }
 const feelWord = () => { if (!st.wx) return ''; const t = st.wx.feels; return (t >= 32 ? 'Hot' : t >= 27 ? 'Warm' : t >= 21 ? 'Mild' : t >= 15 ? 'Cool' : 'Cold') + (st.wx.hum > 70 && t > 24 ? ' and humid' : '') + (st.wx.day ? ' day' : ' evening'); };
 const wxTip = () => { if (!st.wx) return ''; const t = st.wx.feels; return t >= 28 && st.wx.hum > 70 ? 'Go fresh and light, 1–2 sprays, on clothes rather than hot skin.' : t >= 28 ? 'Fresh and woody scents last best; reapply at midday.' : t >= 20 ? 'Almost anything works; medium scents shine at 2–3 sprays.' : t >= 12 ? 'Warm, spicy and woody scents bloom in cool air.' : 'Rich amber, vanilla, oud and leather come through best.'; };
