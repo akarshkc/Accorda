@@ -149,19 +149,27 @@ async function removeItem(id) {
 
 /* ---------- OurScent (through our server function; shown per request, not stored) ---------- */
 let osActive = 0; const osQ = [];
-const osSlot = () => new Promise(r => { if (osActive < 6) { osActive++; r(); } else osQ.push(r); });
+const osSlot = () => new Promise(r => { if (osActive < 4) { osActive++; r(); } else osQ.push(r); });
 const osFree = () => { const n = osQ.shift(); if (n) n(); else osActive--; };
+const nap = ms => new Promise(r => setTimeout(r, ms));
 async function os(action, params = {}, body, type) {
-  await osSlot();
-  try {
-    const u = new URL(CFG.apiBase || '/api/ourscent', location.href);
-    u.searchParams.set('action', action); Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v));
-    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), body ? 25000 : 15000);
-    const r = await fetch(u, body ? { method: 'POST', body, headers: { 'Content-Type': type || 'image/jpeg' }, signal: ac.signal } : { signal: ac.signal }).finally(() => clearTimeout(tm));
-    const j = await r.json().catch(() => ({}));
+  for (let tries = 0; ; tries++) {
+    await osSlot();
+    let r, j;
+    try {
+      const u = new URL(CFG.apiBase || '/api/ourscent', location.href);
+      u.searchParams.set('action', action); Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v));
+      const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), body ? 25000 : 15000);
+      r = await fetch(u, body ? { method: 'POST', body, headers: { 'Content-Type': type || 'image/jpeg' }, signal: ac.signal } : { signal: ac.signal }).finally(() => clearTimeout(tm));
+      j = await r.json().catch(() => ({}));
+    } finally { osFree(); }
+    // Busy or briefly unavailable: wait and ask again (a few times), instead of giving up.
+    if ((r.status === 429 || r.status === 502 || r.status === 503 && j.error !== 'missing_api_key') && tries < 3) {
+      const ra = +(r.headers.get('Retry-After') || 0); await nap(ra ? Math.min(ra, 10) * 1000 : 1200 * (tries + 1) + Math.random() * 600); continue;
+    }
     if (!r.ok) { const e = new Error(j.error || 'HTTP ' + r.status); e.code = j.error; e.status = r.status; throw e; }
     return j;
-  } finally { osFree(); }
+  }
 }
 const arrFrom = j => Array.isArray(j) ? j : (j && (j.results || j.items || j.perfumes || j.data || j.candidates)) || [];
 const imgUrl = o => {
@@ -213,7 +221,7 @@ function bestMatch(list, p) {
 }
 async function osMatch(p) {
   if (OS_MATCH.has(p.id)) return OS_MATCH.get(p.id);
-  return once('m:' + p.id, async () => { let m = null; try { m = bestMatch(await osSearch(((p.brand || '') + ' ' + p.name).trim()), p); } catch (e) { return null; } OS_MATCH.set(p.id, m); return m; });
+  return once('m:' + p.id, async () => { const m = bestMatch(await osSearch(((p.brand || '') + ' ' + p.name).trim()), p); OS_MATCH.set(p.id, m); return m; });
 }
 function exactDB(h) { const n = osCore(h.name), b = norm(h.brand).split(' ')[0]; return DB.find(p => osCore(p.name) === n && norm(p.brand).split(' ')[0] === b) || null; }
 
@@ -235,13 +243,18 @@ const IMG = new Map(); // perfume id -> url or null
 const ph = p => `<span class="ph"><svg viewBox="0 0 40 56" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="7" y="18" width="26" height="34" rx="6"/><path d="M16 18v-5h8v5M14 6h12v7H14z"/></svg><small>${esc((p.brand || '').slice(0, 22))}</small></span>`;
 const imgTag = (u, p) => `<img src="${esc(u)}" alt="${esc(p.name)} bottle" decoding="async" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ph',textContent:'·'}))">`;
 function mount(p, cls = '') { REG.set(p.id, p); const u = p.img || IMG.get(p.id); return `<div class="mount ${cls}" data-mount="${esc(p.id)}">${u ? imgTag(u, p) : ph(p)}</div>`; }
+const IMG_TRY = new Map();
 async function findImg(p) {
   if (p.img || IMG.has(p.id)) return p.img || IMG.get(p.id);
   let u = null;
   try {
     if (p.osid) u = (await osRecord(p.osid)).img;
     else { const m = await osMatch(p); u = m && m.img; }
-  } catch (e) { return null; }
+  } catch (e) {
+    const n = (IMG_TRY.get(p.id) || 0) + 1; IMG_TRY.set(p.id, n);
+    if (n <= 3) { await nap(2500 * n); return findImg(p); }
+    return null;
+  }
   IMG.set(p.id, u || null); return u;
 }
 const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
