@@ -11,7 +11,7 @@ Everything for the app is in this `accord/` folder.
 Either type of Cloudflare project works:
 - **Worker** (Cloudflare's default for new projects): uses `wrangler.jsonc` and `worker.js`.
   In the Worker's **Settings → Build**, set Root directory **`accord`** and Deploy command
-  **`npx wrangler deploy`**. The Worker must be named **accord** (or change `name` in `wrangler.jsonc`).
+  **`npx wrangler deploy`**. The Worker must be named **accorda** (or change `name` in `wrangler.jsonc`).
 - **Pages**: uses `functions/api/ourscent.js` with the steps below.
 
 ### Pages steps

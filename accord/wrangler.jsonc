@@ -1,6 +1,6 @@
 {
   // Cloudflare settings for Accord. "name" must match the Worker's name in the dashboard.
-  "name": "accord",
+  "name": "accorda",
   "main": "worker.js",
   "compatibility_date": "2025-06-01",
   "assets": {
