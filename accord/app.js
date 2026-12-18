@@ -190,7 +190,8 @@ async function osSearch(q) {
   const k = norm(q); if (OS_SEARCH.has(k)) return OS_SEARCH.get(k);
   return once('s:' + k, async () => { const j = await os('search', { q }); const h = arrFrom(j).map(hitFrom).filter(h => h.id && h.name); OS_SEARCH.set(k, h); return h; });
 }
-const credOf = im => { if (!im || typeof im !== 'object') return ''; const a = im.attribution || im.credit || im.author || ''; const l = im.license || im.licence || ''; return [a, l].filter(Boolean).join(', '); };
+const txt = v => typeof v === 'string' ? v.trim() : v && typeof v === 'object' ? txt(v.text || v.name || v.author || v.title || v.label || '') : '';
+const credOf = im => { if (!im || typeof im !== 'object') return ''; const a = txt(im.attribution || im.credit || im.author); const l = txt(im.license || im.licence); return [a, l].filter(Boolean).join(', '); };
 const layerOf = n => { const l = String(n.layer || n.level || n.position || n.tier || n.type || '').toLowerCase(); return /^(top|head|t$)/.test(l) ? 'top' : /^(base|bottom|b$)/.test(l) ? 'base' : 'heart'; };
 function recNotes(rec) {
   let N = rec.notes || rec.pyramid || {}; const g = { top: [], heart: [], base: [] };
