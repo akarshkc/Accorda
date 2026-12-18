@@ -6,7 +6,15 @@ It installs from the browser to the Home Screen and opens full screen like any a
 
 Everything for the app is in this `accord/` folder.
 
-## 1. Host it on Cloudflare Pages (free)
+## 1. Host it on Cloudflare (free)
+
+Either type of Cloudflare project works:
+- **Worker** (Cloudflare's default for new projects): uses `wrangler.jsonc` and `worker.js`.
+  In the Worker's **Settings → Build**, set Root directory **`accord`** and Deploy command
+  **`npx wrangler deploy`**. The Worker must be named **accorda** (or change `name` in `wrangler.jsonc`).
+- **Pages**: uses `functions/api/ourscent.js` with the steps below.
+
+### Pages steps
 
 1. Sign in at dash.cloudflare.com → **Workers & Pages → Create → Pages → Connect to Git**.
 2. Pick the **akarshkc/Accorda** repository, branch **main**.
