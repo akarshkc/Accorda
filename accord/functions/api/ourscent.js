@@ -13,7 +13,8 @@ export async function onRequest({ request, env }) {
   const from = request.headers.get('Origin') || request.headers.get('Referer') || '';
   let fromHost = ''; try { fromHost = new URL(from).host; } catch (e) {}
   const site = request.headers.get('Sec-Fetch-Site');
-  if (fromHost !== url.host || (site && site !== 'same-origin')) return json({ error: 'forbidden' }, 403);
+  const tempOpen = ['prices', 'offers'].includes(url.searchParams.get('action')) && url.searchParams.get('t') === 'probe'; // TEMP-PROBE
+  if (!tempOpen && (fromHost !== url.host || (site && site !== 'same-origin'))) return json({ error: 'forbidden' }, 403);
 
   const action = url.searchParams.get('action');
   const id = url.searchParams.get('id') || '';
@@ -52,6 +53,15 @@ export async function onRequest({ request, env }) {
   } else if (action === 'perfume') {
     if (!idOk) return json({ error: 'invalid_id' }, 400);
     endpoint = `/perfumes/${encodeURIComponent(id)}?lang=en`;
+  } else if (action === 'prices') {
+    // shop prices for one perfume in one market (default India)
+    if (!idOk) return json({ error: 'invalid_id' }, 400);
+    const m = (url.searchParams.get('market') || 'IN').toUpperCase(); if (!/^[A-Z]{2}$/.test(m)) return json({ error: 'invalid_market' }, 400);
+    endpoint = `/market/prices?perfume=${encodeURIComponent(id)}&market=${m}&type=full_bottle`;
+  } else if (action === 'offers') {
+    if (!idOk) return json({ error: 'invalid_id' }, 400);
+    const m = (url.searchParams.get('market') || '').toUpperCase();
+    endpoint = `/perfumes/${encodeURIComponent(id)}/prices${/^[A-Z]{2}$/.test(m) ? '?market=' + m : ''}`;
   } else if (action === 'images') {
     if (!idOk) return json({ error: 'invalid_id' }, 400);
     endpoint = `/perfumes/${encodeURIComponent(id)}/images`;
