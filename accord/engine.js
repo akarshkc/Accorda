@@ -140,12 +140,17 @@ function pair(a,b){
  let s=40;const why=[];const shared=[...A.canon].filter(x=>B.canon.has(x));
  if(shared.length){s+=Math.min(9,shared.length*3);why.push('Shared notes act as a bridge: '+shared.slice(0,4).join(', ')+'.')}
  s+=12*Math.max(0,1-Math.abs(sim-.5)/.5);
- if(sim>.86){s-=16;why.push('They are very alike, so layering adds little. Wear one or the other.')}
+ const share=shared.length/Math.max(1,A.canon.size,B.canon.size);const alike=sim>.9&&share>=.75;
+ if(alike){s-=16;why.push('They are very alike, so layering adds little. Wear one or the other.')}
+ else if(sim>.86){s-=6;why.push('Close in style, so the blend shifts only a little.')}
  else if(sim>=.3&&sim<=.72)why.push('Different enough to add something, close enough to blend.');
  else if(sim<.2&&!shared.length){s-=4;why.push('Little in common, so they may smell like two separate perfumes.')}
  const ct=Math.max(0,1-Math.abs(diff-.3)/.3);s+=14*ct;
  if(ct>.4)why.push('A lighter one over a deeper one gives the blend a bright opening and a long dry-down.');
  const NA=notesOf(a),NB=notesOf(b),N=(r1,r2)=>(r1.test(NA)&&r2.test(NB))||(r1.test(NB)&&r2.test(NA)),EITHER=r=>r.test(NA)||r.test(NB);
+ const isOil=p=>/attar|oil/i.test(p.conc||''),nN=p=>(p.top||[]).length+(p.heart||[]).length+(p.base||[]).length;
+ const KEYN=['oud','saffron','incense'];
+ const ritual=(isOil(a)!==isOil(b))&&KEYN.some(k=>A.canon.has(k)&&B.canon.has(k));
  const X=(k1,k2,t=.1)=>(has(A,k1,t)&&has(B,k2,t))||(has(B,k1,t)&&has(A,k2,t));
  const rules=[
   [()=>X('citrus','woody')||X('citrus','amber')||X('fresh','woody'),9,'Citrus or marine freshness lifts a woody or amber base.'],
@@ -154,6 +159,7 @@ function pair(a,b){
   [()=>X('citrus','gourmand',.15),9,'Citrus over vanilla echoes the amber accord of Guerlain\'s Shalimar (1925).'],
   [()=>X('floral','gourmand',.18)||X('powdery','gourmand',.18),8,'Rose, jasmine or iris with vanilla and tonka echoes the Guerlinade.'],
   [()=>X('floral','oud',.08),12,'Rose against oud is the classic Arabian contrast.'],
+  [()=>ritual,10,'A perfume oil under a spray that shares its key note is the Arabian layering ritual.'],
   // Daring pairings that once looked wrong and became signatures (only proven ones are listed)
   [()=>((/patchouli/.test(NA)&&/praline|caramel|chocolate|cocoa|candy|toffee/.test(NB)&&has(B,'gourmand',.2))||(/patchouli/.test(NB)&&/praline|caramel|chocolate|cocoa|candy|toffee/.test(NA)&&has(A,'gourmand',.2))),9,'Patchouli against sugar was the daring idea behind Mugler\'s Angel (1992).'],
   [()=>N(/violet/,/leather|suede/),7,'Violet against leather was the clash that made Dior\'s Fahrenheit (1988).'],
@@ -166,18 +172,20 @@ function pair(a,b){
   [()=>X('fresh','earthy'),5,'Marine notes over moss and vetiver smell like a coastline.']];
  rules.filter(([f])=>f()).sort((x,y)=>y[1]-x[1]).slice(0,2).forEach(([f,pt,t])=>{s+=pt;why.push(t)});
  const clash=[
-  [()=>A.heavy>.66&&B.heavy>.66,-12,'Both are heavy, so together they can feel dense and loud. Use one spray each.'],
-  [()=>has(A,'gourmand',.22)&&has(B,'gourmand',.22),-7,'Two sweet perfumes can become cloying.']
+  [()=>A.heavy>.66&&B.heavy>.66&&!ritual&&nN(a)>=6&&nN(b)>=6,-12,'Both are rich and complex, so together they turn dense and muddy.',1],
+  [()=>A.heavy>.66&&B.heavy>.66&&!ritual&&(nN(a)<6||nN(b)<6),-5,'Both are rich: keep it to one spray each.'],
+  [()=>has(A,'gourmand',.22)&&has(B,'gourmand',.22),-7,'Two sweet perfumes: go light so it doesn\'t turn cloying.']
 ];
- const warn=[];clash.forEach(([f,pt,t])=>{if(f()){s+=pt;warn.push(t)}});
+ const warn=[];let hard=false;clash.forEach(([f,pt,t,h])=>{if(f()){s+=pt;warn.push(t);if(h)hard=true}});
  const wa=wheelPos(A),wb=wheelPos(B);if(wa!=null&&wb!=null){const d=Math.min(Math.abs(wa-wb),14-Math.abs(wa-wb));
   if(d<=1.2){s+=4;why.push('Neighbours on the fragrance wheel, so they blend naturally.')}else if(d>=6){s+=3;why.push('Opposites on the fragrance wheel: a deliberate contrast.')}}
  const ruleLines=new Set(rules.map(r=>r[2]));why.sort((x,y)=>(ruleLines.has(y)?1:0)-(ruleLines.has(x)?1:0));why.unshift(...warn);
  const raw=s;s=Math.round(Math.max(15,Math.min(96,s)));
  const [heavy,light]=A.heavy>=B.heavy?[a,b]:[b,a];
  const how=diff<.08?`Spray them side by side: ${heavy.name} on one wrist and the chest, ${light.name} on the other wrist and the neck.`:`Apply ${heavy.name} first (${/attar|oil/i.test(heavy.conc||'')?'one dab':'one spray'} on the chest or inner arms), let it dry for a minute, then ${light.name} on top at the neck${diff>.3?' (two sprays, so it isn\'t buried)':''}.`;
- const verdict=s>=80?['Excellent match','#2f8f5b']:s>=66?['Good match','#5f9e47']:s>=52?['Worth a try','#d98b3a']:['Likely to clash','#c0392b'];
- return {s,raw,why,how,verdict,season:SNAME.map((_,i)=>(A.seas[i]+B.seas[i])/2)};
+ const kind=alike?'alike':s<52&&hard?'clash':s<52?'test':'ok';
+ const verdict=kind==='alike'?['Too alike to layer','#8a8580']:s>=80?['Excellent match','#2f8f5b']:s>=66?['Good match','#5f9e47']:s>=52?['Worth a try','#d98b3a']:kind==='clash'?['Likely to clash','#c0392b']:['Try at home first','#b07a3a'];
+ return {s,kind,raw,why,how,verdict,season:SNAME.map((_,i)=>(A.seas[i]+B.seas[i])/2)};
 }
 
 /* ---------- Blend description: how the layered pair develops on skin ---------- */

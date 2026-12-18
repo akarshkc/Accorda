@@ -327,8 +327,8 @@ const wxTip = () => { if (!st.wx) return ''; const t = st.wx.feels; return t >= 
 const CONC = {
   fraiche: { label: 'Eau Fraîche', oil: '1–3%', hours: 1.5, rank: 0 },
   edc: { label: 'Cologne', oil: '2–5%', hours: 2.5, rank: 1 },
-  edt: { label: 'EDT', oil: '5–15%', hours: 4, rank: 2 },
-  edp: { label: 'EDP', oil: '15–20%', hours: 6.5, rank: 3 },
+  edt: { label: 'EDT', oil: '5–15%', hours: 4.5, rank: 2 },
+  edp: { label: 'EDP', oil: '15–20%', hours: 7, rank: 3 },
   parfum: { label: 'Parfum', oil: '20–30%', hours: 8, rank: 4 },
   extrait: { label: 'Extrait', oil: '20–40%', hours: 9, rank: 5 },
   elixir: { label: 'Elixir', oil: 'about 20–30%', hours: 9, rank: 5 },
@@ -681,7 +681,7 @@ function viewLayer() {
     const r = pair(a.p, b.p), s = story(a.p, b.p);
     html += `<div class="result"><div class="ring"><span class="n" style="color:${r.verdict[1]}">${r.s}</span><div><b>${r.verdict[0]}</b><span class="mute small">out of 100</span></div></div>
     <ul class="why">${r.why.slice(0, 2).map(w => `<li>${esc(w)}</li>`).join('')}</ul>
-    ${r.s < 52 ? `<div class="how">Better worn on separate days. These two are likely to clash.</div>` : wearSteps(a, b, C)}
+    ${r.kind === 'clash' ? `<div class="how">Better worn on separate days. Two rich perfumes together turn muddy.</div>` : r.kind === 'alike' ? `<div class="how">Wear one or the other. Layering them adds almost nothing.</div>` : wearSteps(a, b, C) + (r.kind === 'test' ? `<p class="tipline">Try it at home first: one spray each on your arm, and smell it again after an hour.</p>` : '')}
     <h3 class="tlh">How it will smell</h3>
     <ol class="tl short">${s.short.map(([t, w, d]) => `<li><b>${t}</b><small>${w}</small><p>${esc(d)}</p></li>`).join('')}</ol><p class="overall">Best for ${esc(s.occ)}.</p></div>`;
   }
@@ -754,7 +754,7 @@ function moodOf(base, q) { const B = profile(base).v; const Q = profile(q).dom; 
 function suggestFor(p, others) {
   const all = others.map(x => ({ x, r: pair(p, x.p), mood: moodOf(p, x.p) })).sort((a, b) => b.r.raw - a.r.raw);
   const out = [], seen = new Set();
-  all.forEach(s => { if (out.length < 4 && s.r.s >= 52 && !seen.has(s.mood)) { seen.add(s.mood); out.push(s); } });
+  all.forEach(s => { if (out.length < 4 && s.r.s >= 52 && s.r.kind !== 'alike' && !seen.has(s.mood)) { seen.add(s.mood); out.push(s); } });
   all.forEach(s => { if (out.length < 3 && !out.includes(s)) out.push(s); });
   return out;
 }
