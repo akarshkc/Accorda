@@ -19,13 +19,13 @@ const I = {
   camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.5h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.3" r="3.4"/></svg>',
   photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m20.5 16-5-5-7.5 8"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  locate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
   moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
   sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.6 4.2-5.3 7.5-5.3s6.2 1.7 7.5 5.3"/></svg>',
   out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M10 16l-4-4 4-4M6 12h10"/></svg>',
-  locate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>'
 };
 const SEASON_IC = [
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8"/><path d="M12 13c0-3.6-2.6-6-6.5-6 0 3.6 2.6 6 6.5 6z"/><path d="M12 11c0-3.3 2.3-5.6 6-5.6 0 3.3-2.3 5.6-6 5.6z"/><path d="M8 21h8"/></svg>',
@@ -560,16 +560,20 @@ function shell() {
   $('#app').innerHTML = `
   <header class="top"><div class="wrap"><div class="brand">Accord<i>.</i></div>
    <button class="chipbtn" data-act="city" aria-label="Change city">${I.pin}<span>${esc(city)}</span></button>
-   <button class="iconbtn themebtn" data-act="theme"></button>
+   <button class="sw themesw" role="switch" data-act="theme"><i></i></button>
+   <button class="sw gpssw" role="switch" data-act="livegps"><i></i></button>
    <button class="avatar" data-act="profile" aria-label="Your profile">${esc(init)}</button></div></header>
   <main><div class="wrap" id="view"></div></main>
   <div class="tabs"><nav aria-label="Sections">${TABS.map(([k, l, ic]) => `<button data-tab="${k}" ${st.tab === k ? 'aria-current="page"' : ''}>${ic}<span>${l}</span></button>`).join('')}</nav></div>
   <div id="sheetRoot"></div>`;
   themeBtn();
 }
+// The two switches in the header: light/dark (sun on the left, moon on the right) and live location.
 function themeBtn() {
-  const b = $('.themebtn'); if (!b) return; const light = document.documentElement.dataset.theme === 'light';
-  b.innerHTML = light ? I.moon : I.sun; b.setAttribute('aria-label', light ? 'Switch to dark mode' : 'Switch to light mode');
+  const t = $('.themesw'); if (t) { const dark = document.documentElement.dataset.theme !== 'light';
+    t.setAttribute('aria-checked', dark); t.setAttribute('aria-label', 'Dark mode'); t.title = dark ? 'Dark mode on' : 'Light mode on'; t.firstChild.innerHTML = dark ? I.moon : I.sun; }
+  const g = $('.gpssw'); if (g) { const on = !!(st.prof && st.prof.gps);
+    g.setAttribute('aria-checked', on); g.setAttribute('aria-label', 'Live location'); g.title = on ? 'Live location on' : 'Live location off (city chosen by hand)'; g.firstChild.innerHTML = I.locate; g.classList.toggle('busy', !!st.gpsBusy); }
 }
 function render() {
   if (!$('#view')) return;
@@ -912,6 +916,38 @@ async function geocode(name, country) {
 }
 async function setCity(city, lat, lon, quiet) { await saveProfile({ city, lat: +(+lat).toFixed(3), lon: +(+lon).toFixed(3) }); if (!quiet) toast('City set to ' + city.split(',')[0]); shell(); render(); loadWeather(true); }
 async function locateCity(v) { const [c, stt] = String(v || '').split(', '); const rs = await geocode(c, 'IN'); return rs.find(x => (x.admin1 || '').toLowerCase().includes((stt || '').split(' ')[0].toLowerCase())) || rs[0] || null; }
+// Live location: on = the city and weather follow where you are (asks the phone once); off = the city you pick.
+let gpsWatch = null, gpsLast = null;
+const kmBetween = (a, b) => { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lon - a.lon); const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+function where(opts) { return new Promise((res, rej) => { if (!navigator.geolocation) return rej(new Error('Location isn\'t available on this device.')); navigator.geolocation.getCurrentPosition(res, e => rej(new Error(e && e.code === 1 ? 'Location permission was not given. Allow location for Accord in your phone\'s settings, or pick your city.' : 'Couldn\'t get your location right now. Try again outdoors, or pick your city.')), opts || { enableHighAccuracy: false, timeout: 15000, maximumAge: 5 * 60000 }); }); }
+async function placeFrom(lat, lon) {
+  let name = 'Current location';
+  try { const j = await getJSON(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`, 5000); name = [j.city || j.locality, j.principalSubdivision].filter(Boolean).join(', ') || name; } catch (e) {}
+  return name;
+}
+async function gpsFix(pos, quiet) {
+  const p = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+  if (gpsLast && kmBetween(gpsLast, p) < 3) return; // only when you've moved a few km
+  gpsLast = p; const name = await placeFrom(p.lat, p.lon);
+  if (!(st.prof && st.prof.gps)) return;
+  await setCity(name, p.lat, p.lon, quiet);
+}
+function gpsFollow() {
+  if (gpsWatch != null || !navigator.geolocation) return;
+  gpsWatch = navigator.geolocation.watchPosition(pos => guard(() => gpsFix(pos, true)), () => {}, { enableHighAccuracy: false, maximumAge: 5 * 60000, timeout: 60000 });
+}
+function gpsStop() { if (gpsWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; gpsLast = null; }
+async function liveOn() {
+  st.gpsBusy = true; themeBtn();
+  try {
+    const pos = await where({ enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
+    await saveProfile({ gps: true }); gpsLast = null;
+    await gpsFix(pos, true); toast('Live location on: ' + ((st.prof.city || '').split(',')[0] || 'your location')); gpsFollow();
+  } catch (e) { await saveProfile({ gps: false }); gpsStop(); toast(errMsg(e)); }
+  finally { st.gpsBusy = false; themeBtn(); }
+}
+async function liveOff(msg = true) { gpsStop(); await saveProfile({ gps: false }); themeBtn(); if (msg) toast('Live location off. Using ' + ((st.prof && st.prof.city || 'your city').split(',')[0]) + '.'); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && st.prof && st.prof.gps) guard(async () => { const pos = await where().catch(() => null); if (pos) await gpsFix(pos, true); gpsFollow(); }); });
 async function useGps() {
   const pos = await new Promise((res, rej) => { if (!navigator.geolocation) return rej(new Error('Location isn\'t available on this device.')); navigator.geolocation.getCurrentPosition(res, () => rej(new Error('Location permission was not given. Choose your city from the list instead.')), { timeout: 10000, maximumAge: 6e5 }); });
   const { latitude: lat, longitude: lon } = pos.coords; let name = 'Current location';
@@ -1108,7 +1144,7 @@ document.addEventListener('click', e => guard(async () => {
   if (d.slot) return openSheet({ kind: 'pick', slot: +d.slot });
   if (d.pickslot) { const [i, id] = d.pickslot.split('|'); st.layer[+i] = { id }; closeSheet(); return render(); }
   if (d.pair) { const [a, b] = d.pair.split('|'); st.layer = [{ id: a }, { id: b }]; closeSheet(); return go('layer'); }
-  if (d.cityres) { const r = st.sheet.res[+d.cityres]; closeSheet(); return setCity([r.name, r.admin1 || r.country].filter(Boolean).join(', '), r.latitude, r.longitude); }
+  if (d.cityres) { const r = st.sheet.res[+d.cityres]; closeSheet(); if (st.prof && st.prof.gps) await liveOff(false); return setCity([r.name, r.admin1 || r.country].filter(Boolean).join(', '), r.latitude, r.longitude); }
   switch (d.act) {
     case 'close': return closeSheet();
     case 'add': case 'add-search': closeSheet(); st.focusQ = true; return go('discover');
@@ -1126,9 +1162,10 @@ document.addEventListener('click', e => guard(async () => {
     case 'brandmore': { const b = BRAND_FIND.get(norm(expandQ(st.q))); if (!b) return; await loadBrand(b, true); return renderResults(); }
     case 'profile': return openSheet({ kind: 'profile' });
     case 'city': return openSheet({ kind: 'city' });
-    case 'gps': t.disabled = true; closeSheet(); return useGps();
+    case 'gps': t.disabled = true; closeSheet(); return liveOn();
     case 'retry': OS_SEARCH.delete(norm(expandQ(st.q))); wState = {}; return onSearch(st.q);
     case 'theme': await saveProfile({ theme: (st.prof && st.prof.theme) === 'light' ? 'dark' : 'light' }); return themeBtn();
+    case 'livegps': if (st.gpsBusy) return; return st.prof && st.prof.gps ? liveOff() : liveOn();
     case 'clearhours': return setItemHours(st.sheet.id, 0);
     case 'signout': closeSheet(); LS.set('accord.cache', null); await st.sb.auth.signOut(); return;
   }
@@ -1149,7 +1186,7 @@ document.addEventListener('change', e => guard(async () => {
   if (e.target.matches('[data-tripdate]') && st.sheet) { st.sheet.start = e.target.value || ymd(new Date()); return runTrip(); }
   if (e.target.matches('[data-tripdays]') && st.sheet) { st.sheet.days = +e.target.value; return runTrip(); }
   if (e.target.id === 'camFile' || e.target.id === 'picFile') { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) await scanFiles(fs); }
-  if (e.target.matches('[data-cityselect]') && e.target.value) { const v = e.target.value; closeSheet(); await saveProfile({ city: v }); shell(); render(); const r = await locateCity(v); if (!r) throw new Error('Couldn\'t find the weather for ' + v.split(',')[0] + '.'); await setCity(v, r.latitude, r.longitude); }
+  if (e.target.matches('[data-cityselect]') && e.target.value) { const v = e.target.value; closeSheet(); if (st.prof && st.prof.gps) await liveOff(false); await saveProfile({ city: v }); shell(); render(); const r = await locateCity(v); if (!r) throw new Error('Couldn\'t find the weather for ' + v.split(',')[0] + '.'); await setCity(v, r.latitude, r.longitude); }
 }));
 document.addEventListener('submit', e => { e.preventDefault(); handleForm(e.target); });
 function handleForm(f) {
@@ -1200,6 +1237,7 @@ async function start() {
   if (PREVIEW && !st.items.length && !LS.get('accord.seeded', false) && CFG.previewItems) { st.items = CFG.previewItems.filter(id => BYID[id]).map(id => ({ id: 'l' + id, pid: id, src: 'db', name: BYID[id].name, brand: BYID[id].brand })); LS.set('accord.items', st.items); LS.set('accord.seeded', true); }
   const t = location.hash.slice(1); if (TABS.some(x => x[0] === t)) st.tab = t;
   shell(); render(); loadWeather();
+  if (st.prof.gps) guard(async () => { const pos = await where().catch(() => null); if (pos) await gpsFix(pos, true); gpsFollow(); });
 }
 (async () => {
   applyTheme();
