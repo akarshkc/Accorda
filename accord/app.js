@@ -564,7 +564,7 @@ function sheetScan(s) {
   if (s.state === 'busy') return head('Reading the bottle…') + `<div class="r" style="padding:0"><span class="spin"></span><span class="mute">Matching it against perfumes worldwide.</span></div>`;
   if (s.state === 'err') return head('Couldn\'t read that photo') + `<p class="mute">${esc(s.msg || 'Try again with the label facing the camera in good light.')}</p><div class="acts"><button class="btn p" data-act="scan">${I.camera} Try another photo</button><button class="btn" data-act="add-search">Search instead</button></div>`;
   const C = s.cands || [];
-  return head('Is it one of these?', 'Tap the one that matches your bottle.') + `<div class="rows">${C.map(c => { const { p, ref } = hitP(c); return rowFor(p, ref, [p.brand, c.score ? Math.round(c.score * 100) + '% match' : ''].filter(Boolean).join(' · ')); }).join('')}</div>
+  return head('Is it one of these?', 'Tap the one that matches your bottle.') + `<div class="rows">${C.map(c => { const { p, ref } = hitP(c); return rowFor(p, ref, [p.brand, c.via === 'label' ? 'Matches the label' : c.score ? Math.round(c.score * 100) + '% match' : ''].filter(Boolean).join(' · ')); }).join('')}</div>
   <div class="acts"><button class="btn" data-act="scan">${I.camera} Try another photo</button><button class="btn" data-act="add-search">Search instead</button></div>`;
 }
 function sheetPick(s) {
@@ -623,12 +623,54 @@ async function shrink(file, max = 1280) {
   const s = Math.min(1, max / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); return new Promise(r => c.toBlob(r, 'image/jpeg', .86));
 }
+// Reads the words on a label (on the phone itself, nothing is uploaded for this part).
+let readerP = null;
+function warmReader() {
+  if (PREVIEW || readerP) return readerP;
+  readerP = import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js')
+    .then(T => (T.createWorker || T.default.createWorker)('eng'))
+    .catch(e => { readerP = null; throw e; });
+  return readerP;
+}
+const LABEL_SKIP = new Set('paris london milano roma extrait de du la le parfum perfume perfumes eau toilette cologne edp edt ml fl oz floz vaporisateur natural spray made in france italy uae dubai united arab emirates spain usa net vol and the by for'.split(' '));
+const LABEL_BRANDS = () => [...new Set([...DB.map(p => p.brand), 'Rasasi Armaf Afnan Ajmal Montale Amouage Nishane Gucci Burberry Valentino Bvlgari Azzaro Hermes Kenzo Mugler Nautica Zara Swiss Arabian Ard Zaafaran Maison Alhambra'].join(' ').split(/\s+/).map(norm).filter(w => w.length >= 4))];
+function labelWords(text) {
+  const B = LABEL_BRANDS();
+  const words = String(text || '').toUpperCase().replace(/[^A-Z0-9' ]+/g, ' ').split(/\s+/)
+    .map(w => w.replace(/^'+|'+$/g, '').toLowerCase()).filter(w => w.length >= 3 && !/^\d+$/.test(w) && !LABEL_SKIP.has(w))
+    .map(w => B.find(b => w !== b && w.includes(b)) || w); // "nmancera" -> "mancera"
+  return [...new Set(words)].slice(0, 6);
+}
+const labelQuery = text => labelWords(text).join(' ');
+const GENERIC = new Set('for women men and him her the eau de parfum toilette cologne'.split(' '));
+function labelScore(h, flat) {
+  const nb = norm(h.brand).split(' ').filter(x => x.length > 2), nn = norm(h.name).split(' ').filter(x => x.length > 1 && !GENERIC.has(x));
+  const got = nn.filter(x => flat.includes(x)).length;
+  return (nb.some(x => flat.includes(x)) ? 1 : 0) + got / Math.max(nn.length, 1) * 2 - (nn.length - got) * .3 + got * .2;
+}
+async function labelHits(blob) {
+  const w = await Promise.race([warmReader(), nap(9000).then(() => { throw new Error('slow'); })]);
+  const { data } = await Promise.race([w.recognize(blob), nap(9000).then(() => { throw new Error('slow'); })]);
+  const flat = norm(data.text || '').replace(/ /g, ''); // "inten se" still counts as "intense"
+  const W = labelWords(data.text); if (W.length < 2) return [];
+  const rank = hits => hits.map(h => ({ ...h, via: 'label', ls: labelScore(h, flat) })).filter(h => h.ls >= 2).sort((a, b) => b.ls - a.ls);
+  let best = rank(await osSearch(W.join(' ')).catch(() => []));
+  if (!best.length && W.length > 2) {
+    // a stray word from the label can spoil the search: try without the last, then without the first
+    const more = await Promise.all([W.slice(0, -1), W.slice(1)].map(q => osSearch(q.join(' ')).catch(() => [])));
+    best = rank(more.flat());
+  }
+  const seen = new Set(); return best.filter(h => !seen.has(h.id) && seen.add(h.id)).slice(0, 3);
+}
 async function scanFile(file) {
   openSheet({ kind: 'scan', state: 'busy' });
   try {
-    const blob = await shrink(file); const j = await os('identify', {}, blob, 'image/jpeg');
-    const cands = arrFrom(j).map(c => hitFrom({ ...c, id: c.perfume_id || c.id })).filter(c => c.id && c.name);
-    if (!cands.length) throw new Error('No perfume matched this photo. Try again with the label facing the camera.');
+    const blob = await shrink(file);
+    const [vis, lab] = await Promise.allSettled([os('identify', {}, blob, 'image/jpeg'), Promise.race([labelHits(blob), nap(11000).then(() => [])])]);
+    const fromLabel = lab.status === 'fulfilled' ? lab.value : [];
+    const fromLook = vis.status === 'fulfilled' ? arrFrom(vis.value).map(c => hitFrom({ ...c, id: c.perfume_id || c.id })).filter(c => c.id && c.name) : [];
+    const seen = new Set(); const cands = [...fromLabel, ...fromLook].filter(c => !seen.has(c.id) && seen.add(c.id)).slice(0, 5);
+    if (!cands.length) { if (vis.status === 'rejected' && vis.reason && vis.reason.code) throw vis.reason; throw new Error('No perfume matched this photo. Try again with the label facing the camera.'); }
     openSheet({ kind: 'scan', cands });
   } catch (e) { openSheet({ kind: 'scan', state: 'err', msg: e.code ? 'Bottle scanning isn\'t available right now. Search by name instead.' : errMsg(e) }); }
 }
@@ -694,7 +736,7 @@ document.addEventListener('click', e => guard(async () => {
     case 'add': return openSheet({ kind: 'add' });
     case 'add-search': closeSheet(); st.focusQ = true; return go('discover');
     case 'manual': return openSheet({ kind: 'manual' });
-    case 'scan': return $('#camFile').click();
+    case 'scan': warmReader(); return $('#camFile').click();
     case 'profile': return openSheet({ kind: 'profile' });
     case 'city': return openSheet({ kind: 'city' });
     case 'gps': t.disabled = true; closeSheet(); return useGps();
