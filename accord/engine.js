@@ -134,6 +134,7 @@ const has=(P,k,t=.1)=>(P.v[k]||0)>=t;
 // Neighbours blend naturally; opposites are complementary contrasts.
 const WHEEL={floral:0,powdery:1,musk:1,warmspice:2,gourmand:3,amber:4,oud:5,woody:6,earthy:7,leather:8,smoky:8,aromatic:9,freshspice:9,citrus:10,fresh:11,green:12,fruity:13};
 function wheelPos(P){let x=0,y=0;P.dom.slice(0,3).forEach(([k,w])=>{if(WHEEL[k]==null)return;const t=WHEEL[k]/14*2*Math.PI;x+=Math.cos(t)*w;y+=Math.sin(t)*w});if(!x&&!y)return null;let t=Math.atan2(y,x);if(t<0)t+=2*Math.PI;return t/(2*Math.PI)*14}
+const notesOf=p=>[...(p.top||[]),...(p.heart||[]),...(p.base||[])].map(n=>String(n).toLowerCase()).join(' | ');
 function pair(a,b){
  const A=profile(a),B=profile(b);const sim=cos(A.v,B.v);const diff=Math.abs(A.heavy-B.heavy);
  let s=40;const why=[];const shared=[...A.canon].filter(x=>B.canon.has(x));
@@ -144,6 +145,7 @@ function pair(a,b){
  else if(sim<.2&&!shared.length){s-=4;why.push('Little in common, so they may smell like two separate perfumes.')}
  const ct=Math.max(0,1-Math.abs(diff-.3)/.3);s+=14*ct;
  if(ct>.4)why.push('A lighter one over a deeper one gives the blend a bright opening and a long dry-down.');
+ const NA=notesOf(a),NB=notesOf(b),N=(r1,r2)=>(r1.test(NA)&&r2.test(NB))||(r1.test(NB)&&r2.test(NA)),EITHER=r=>r.test(NA)||r.test(NB);
  const X=(k1,k2,t=.1)=>(has(A,k1,t)&&has(B,k2,t))||(has(B,k1,t)&&has(A,k2,t));
  const rules=[
   [()=>X('citrus','woody')||X('citrus','amber')||X('fresh','woody'),9,'Citrus or marine freshness lifts a woody or amber base.'],
@@ -152,6 +154,10 @@ function pair(a,b){
   [()=>X('citrus','gourmand',.15),9,'Citrus over vanilla echoes the amber accord of Guerlain\'s Shalimar (1925).'],
   [()=>X('floral','gourmand',.18)||X('powdery','gourmand',.18),8,'Rose, jasmine or iris with vanilla and tonka echoes the Guerlinade.'],
   [()=>X('floral','oud',.08),12,'Rose against oud is the classic Arabian contrast.'],
+  // Daring pairings that once looked wrong and became signatures (only proven ones are listed)
+  [()=>((/patchouli/.test(NA)&&/praline|caramel|chocolate|cocoa|candy|toffee/.test(NB)&&has(B,'gourmand',.2))||(/patchouli/.test(NB)&&/praline|caramel|chocolate|cocoa|candy|toffee/.test(NA)&&has(A,'gourmand',.2))),9,'Patchouli against sugar was the daring idea behind Mugler\'s Angel (1992).'],
+  [()=>N(/violet/,/leather|suede/),7,'Violet against leather was the clash that made Dior\'s Fahrenheit (1988).'],
+  [()=>N(/saffron/,/jasmin/)&&EITHER(/ambergris|ambroxan|amberwood|ambrox/),7,'Saffron with jasmine over amber woods is the Baccarat Rouge 540 idea (2014).'],
   [()=>X('powdery','leather',.06),9,'Iris with leather reads as soft suede.'],
   [()=>X('gourmand','smoky',.06),8,'Vanilla with tobacco or smoke gives a warm, boozy depth.'],
   [()=>X('fruity','woody')||X('fruity','leather',.06),6,'Fruit over woods or leather keeps the blend lively.'],
@@ -161,9 +167,8 @@ function pair(a,b){
  rules.filter(([f])=>f()).sort((x,y)=>y[1]-x[1]).slice(0,2).forEach(([f,pt,t])=>{s+=pt;why.push(t)});
  const clash=[
   [()=>A.heavy>.66&&B.heavy>.66,-12,'Both are heavy, so together they can feel dense and loud. Use one spray each.'],
-  [()=>has(A,'oud',.08)&&has(B,'oud',.08),-8,'Two ouds compete with each other.'],
-  [()=>has(A,'gourmand',.22)&&has(B,'gourmand',.22),-7,'Two sweet perfumes can become cloying.'],
-  [()=>X('fresh','leather',.1),-6,'Aquatic notes and leather rarely meet well.']];
+  [()=>has(A,'gourmand',.22)&&has(B,'gourmand',.22),-7,'Two sweet perfumes can become cloying.']
+];
  const warn=[];clash.forEach(([f,pt,t])=>{if(f()){s+=pt;warn.push(t)}});
  const wa=wheelPos(A),wb=wheelPos(B);if(wa!=null&&wb!=null){const d=Math.min(Math.abs(wa-wb),14-Math.abs(wa-wb));
   if(d<=1.2){s+=4;why.push('Neighbours on the fragrance wheel, so they blend naturally.')}else if(d>=6){s+=3;why.push('Opposites on the fragrance wheel: a deliberate contrast.')}}
