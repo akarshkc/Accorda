@@ -372,7 +372,7 @@ function shell() {
 function render() {
   if (!$('#view')) return;
   const v = $('#view'); const y = scrollY;
-  v.innerHTML = `<section class="view">${st.tab === 'discover' ? viewDiscover() : st.tab === 'layer' ? viewLayer() : viewCollection()}</section>`;
+  v.innerHTML = `<section class="view">${st.tab === 'discover' ? viewDiscover() : st.tab === 'layer' ? viewLayer() : viewCollection()}</section><footer class="credit"><b>Accord</b> · Designed by Akarsh K C · © ${YEAR}</footer>`;
   document.querySelectorAll('.tabs button').forEach(b => { if (b.dataset.tab === st.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   scrollTo(0, y); watchImgs(v);
   if (st.tab === 'discover') { const i = $('#q'); if (i && st.focusQ) { i.focus(); st.focusQ = false; } }
