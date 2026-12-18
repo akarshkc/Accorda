@@ -598,8 +598,7 @@ function sheetPerfume(s) {
   h += `<div class="blk"><h3>How long it lasts</h3>
   <h4 class="wl">Strength${it ? '' : ' of your bottle'}</h4><div class="chips concs">${CONC_ORDER.map(k => `<button data-conc="${k}" aria-pressed="${L.key === k && (L.known || !!s.conc)}">${CONC[k].label}</button>`).join('')}</div>
   ${L.known || s.conc ? '' : '<p class="note">The strength isn’t listed for this one. Tap the one on your bottle.</p>'}
-  <div class="last"><div class="big">${L.lo}–${L.hi}<small> hours</small></div><div><b>${esc(L.proj)}</b><span>${esc(L.sprays)} ${st.wx ? 'in today’s weather' : 'is plenty'}.</span></div></div>
-  <details class="howcalc"><summary>How we worked this out</summary><ul>${L.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul><p class="mute small">Skin, clothes and how you spray also change wear time, so treat this as a close guide.</p></details></div>`;
+  <div class="last"><div class="big">${L.lo}–${L.hi}<small> hours</small></div><div><b>${esc(L.proj)}</b><span>${esc(L.sprays)} ${st.wx ? 'in today’s weather' : 'is plenty'}.</span></div></div></div>`;
   const fmtH = x => x < 1 ? Math.round(x * 60) + ' minutes' : (Number.isInteger(x) ? x : x.toFixed(1)) + ' hours';
   const T = meta && (meta.top.length + meta.heart.length + meta.base.length) ? meta : { top: p.top.map(n => ({ name: n })), heart: p.heart.map(n => ({ name: n })), base: p.base.map(n => ({ name: n })) };
   const rid = p.osid || OSID[p.id] || (OS_MATCH.get(p.id) || {}).id;
