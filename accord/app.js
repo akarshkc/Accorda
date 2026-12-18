@@ -952,12 +952,12 @@ const geoWorld = async () => GEO.world || (GEO.world = await getJSON('/geo/world
 const geoCountry = async cc => GEO.c[cc] || (GEO.c[cc] = await getJSON('/geo/c/' + cc + '.json', 20000).catch(() => ({})));
 st.pick = st.pick || {};
 const guessCC = () => { if (inIndia()) return 'IN'; const m = String(navigator.language || '').match(/-([A-Z]{2})\b/); return m ? m[1] : ''; };
-const placePicker = () => `<div data-place><label class="f"><span>Country</span><select class="in" data-pcountry><option value="">Loading…</option></select></label>
+const placePicker = () => `<div data-placepick><label class="f"><span>Country</span><select class="in" data-pcountry><option value="">Loading…</option></select></label>
   <label class="f"><span>State or region</span><select class="in" data-pstate disabled><option value="">Choose a country first</option></select></label>
   <label class="f"><span>District, city or town</span><select class="in" data-pcity disabled><option value="">Choose a state first</option></select></label></div>`;
 const opt = (v, l, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
 async function hydratePicker() {
-  const root = $('[data-place]'); if (!root) return; const P = st.pick; const W = await geoWorld();
+  const root = $('[data-placepick]'); if (!root) return; const P = st.pick; const W = await geoWorld();
   if (!P.cc) P.cc = guessCC(); if (!W.some(c => c[0] === P.cc)) P.cc = '';
   root.querySelector('[data-pcountry]').innerHTML = opt('', 'Select…') + W.map(c => opt(c[0], c[1], c[0] === P.cc)).join('');
   await fillStates(root);
@@ -1266,8 +1266,8 @@ document.addEventListener('change', e => guard(async () => {
   if (e.target.matches('[data-tripdate]') && st.sheet) { st.sheet.start = e.target.value || ymd(new Date()); return runTrip(); }
   if (e.target.matches('[data-tripdays]') && st.sheet) { st.sheet.days = +e.target.value; return runTrip(); }
   if (e.target.id === 'camFile' || e.target.id === 'picFile') { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) await scanFiles(fs); }
-  if (e.target.matches('[data-pcountry]')) { st.pick = { cc: e.target.value }; return fillStates(e.target.closest('[data-place]')); }
-  if (e.target.matches('[data-pstate]')) { st.pick.state = e.target.value; return st.pick.state && fillCities(e.target.closest('[data-place]')); }
+  if (e.target.matches('[data-pcountry]')) { st.pick = { cc: e.target.value }; return fillStates(e.target.closest('[data-placepick]')); }
+  if (e.target.matches('[data-pstate]')) { st.pick.state = e.target.value; return st.pick.state && fillCities(e.target.closest('[data-placepick]')); }
   if (e.target.matches('[data-pcity]') && e.target.value) {
     const pl = await pickedPlace(e.target.value); const f = e.target.closest('form');
     if (f && f.dataset.form === 'onboard') { f.elements.city.value = pl.city; f.elements.lat.value = pl.lat == null ? '' : pl.lat; f.elements.lon.value = pl.lon == null ? '' : pl.lon; return; }
