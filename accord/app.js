@@ -359,7 +359,7 @@ function lasting(p, rec) {
   const proj = ps < .35 ? 'Stays close to the skin' : ps < .6 ? 'Moderate: noticed at arm’s length' : 'Strong: fills a room for the first hour';
   const occ = st.occ, place = st.place; st.occ = 'every'; st.place = 'out'; const sprays = sprayFor(p, heat); st.occ = occ; st.place = place;
   const topMin = Math.round(15 + 15 * (1 - heavy)), heartEnd = Math.max(1.5, Math.round(h * .45 * 2) / 2);
-  return { key: k, known: !!known, C, lo, hi, hours: h, mine, proj, sprays, why, topMin, heartEnd };
+  return { key: k, known: !!known, C, lo, hi, hours: h, mine, ps, heat, proj, sprays, why, topMin, heartEnd };
 }
 const hrs = L => L.lo === L.hi ? L.lo + ' hours' : L.lo + '–' + L.hi + ' hours';
 // How likely a perfume is to bother people nearby (headaches, nausea): how far it carries, and notes many people find heavy.
@@ -641,7 +641,7 @@ function resultsHTML() {
   const br = BRAND_FIND.get(k), BL = br && BRAND_LIST.get(br.id);
   let brandHead = '', more = '';
   if (BL && BL.items.length) {
-    brandHead = `<p class="eyebrow" style="margin:4px 2px 10px">All ${esc(br.name)} perfumes</p>`;
+    brandHead = `<p class="eyebrow" style="margin:4px 2px 10px">All ${esc(br.name)}${/perfumes?$/i.test(br.name) ? "" : " perfumes"}</p>`;
     BL.items.forEach(h => { const { p, ref } = hitP(h); if (seen.has(ref)) return; seen.add(ref); rows.push(rowFor(p, ref, [p.conc, p.year].filter(Boolean).join(' · ') || p.brand)); });
     if (BL.next) more = `<div class="r"><button class="btn full" data-act="brandmore">Show more ${esc(br.name)}</button></div>`;
   }
@@ -675,7 +675,8 @@ function viewLayer() {
   if (a && b) {
     const r = pair(a.p, b.p), s = story(a.p, b.p);
     html += `<div class="result"><div class="ring"><span class="n" style="color:${r.verdict[1]}">${r.s}</span><div><b>${r.verdict[0]}</b><span class="mute small">out of 100</span></div></div>
-    <ul class="why">${r.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul><div class="how">${esc(r.how)}</div><div class="how">${esc(layerStrength(a.p, b.p))}</div>
+    <ul class="why">${r.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul><div class="how">${esc(r.how)}</div>${(Z => `<div class="how amounts"><b>Best amounts</b>${esc(Z.amounts)}<span>${esc(Z.note)}</span></div>`)(layerStrength(a.p, b.p))}
+    ${(T => T ? (m => `<div class="how trio"><b>Works with a third too</b>${esc(T.x.p.name)} goes well with both (${T.s} out of 100). For all three: ${esc(m.map(amt).join(', '))}. Put ${esc(T.x.p.name)} on last, on the wrists.</div>`)(blendAmounts([a.p, b.p, T.x.p])) : '')(r.s >= 66 && thirdFor(a, b, C))}
     <h3 style="font-size:22px;margin-bottom:12px">How it will smell</h3>
     <ol class="tl">${s.steps.map(([t, w, d]) => `<li><b>${t}</b><small>${w}</small><p>${esc(d)}</p></li>`).join('')}</ol><p class="overall">${esc(s.overall)}</p></div>`;
   }
@@ -685,14 +686,38 @@ function viewLayer() {
   return html;
 }
 
+// How much of each, so neither covers the other: the stronger one (by strength and heaviness) gets less.
+// The total is kept modest (fewer in heat or with a strong perfume), and every perfume gets at least one.
+function blendAmounts(ps) {
+  const L = ps.map(p => lasting(p)), hot = L.some(x => x.heat), strong = L.some(x => x.ps >= .6);
+  const T = Math.max(ps.length, (ps.length === 3 ? 5 : 4) - (hot ? 1 : 0) - (strong ? 1 : 0));
+  const inv = L.map(x => 1 / Math.max(.15, x.ps)), sum = inv.reduce((a, b) => a + b, 0);
+  let n = inv.map(v => Math.max(1, Math.round(T * v / sum)));
+  while (n.reduce((a, b) => a + b, 0) > T && Math.max(...n) > 1) n[n.indexOf(Math.max(...n))]--;
+  return ps.map((p, i) => ({ p, n: n[i], L: L[i], unit: L[i].key === 'oil' ? (n[i] > 1 ? 'dabs' : 'dab') : (n[i] > 1 ? 'sprays' : 'spray') }));
+}
+const amt = x => `${x.n} ${x.unit} of ${x.p.name}`;
 function layerStrength(a, b) {
   const A = lasting(a), B = lasting(b);
   // The longer-lasting one goes on first as the base. Your own skin test decides when you have one.
   const first = A.mine || B.mine ? A.hours >= B.hours : A.C.rank > B.C.rank || (A.C.rank === B.C.rank && A.hours >= B.hours);
   const [x, y, X, Y] = first ? [a, b, A, B] : [b, a, B, A];
-  const v = K => K.key === 'oil' ? 'apply' : 'spray', mine = K => K.mine ? ', your test' : '';
+  const m = blendAmounts([x, y]), big = m[0].n < m[1].n ? m[0] : m[1].n < m[0].n ? m[1] : null;
   const end = X.hi >= Y.hi ? `${y.name} fades after about ${Y.hi} hours; ${x.name} carries the blend to about ${X.hi} hours.` : `${x.name} fades after about ${X.hi} hours; ${y.name} carries the blend to about ${Y.hi} hours.`;
-  return `Strength: ${v(X)} ${x.name} (${X.C.label}, ${X.sprays}${mine(X)}) first, then ${y.name} (${Y.C.label}, ${Y.sprays}${mine(Y)}) over it. ${end}`;
+  return {
+    amounts: `${amt(m[0])} first, then ${amt(m[1])} over it.` + (big ? ` ${big.p.name} is the stronger one, so less of it keeps the other from being covered.` : ' They are about as strong as each other, so use the same amount.'),
+    note: `Don't go over ${m[0].n + m[1].n + 1} in total${m.some(z => z.L.heat) ? ' in today’s heat' : ''}, or one will drown the other. ${end}`
+  };
+}
+// A third perfume you own that suits both, if there is one that really works.
+function thirdFor(a, b, C) {
+  let best = null;
+  for (const x of C) {
+    if (x.p === a.p || x.p === b.p) continue;
+    const r1 = pair(a.p, x.p), r2 = pair(b.p, x.p), lo = Math.min(r1.s, r2.s);
+    if (lo >= 66 && (!best || lo > best.lo)) best = { x, lo, s: Math.round((r1.s + r2.s) / 2) };
+  }
+  return best;
 }
 const MOOD = { citrus: 'Bright & citrusy', fresh: 'Fresh & clean', green: 'Green & crisp', aromatic: 'Barbershop fresh', fruity: 'Fruity', floral: 'Flowery', freshspice: 'Peppery & lively', powdery: 'Soft & powdery', musk: 'Clean & musky', woody: 'Bold & woody', earthy: 'Earthy & mossy', warmspice: 'Warm & spicy', leather: 'Leathery & rugged', gourmand: 'Sweet & cosy', amber: 'Warm amber glow', smoky: 'Smoky & dark', oud: 'Rich oud' };
 // What a partner adds to a perfume: the strongest accord it brings that the first one lacks.
