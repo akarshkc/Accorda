@@ -182,6 +182,8 @@ const imgUrl = o => {
 const stripBrand = (name, brand) => { let n = String(name || '').trim(); const b = String(brand || '').trim(); if (b && n.toLowerCase().endsWith(' ' + b.toLowerCase())) n = n.slice(0, -b.length - 1).trim(); return n; };
 const brandOf = x => (x && x.brand && (x.brand.name || x.brand)) || '';
 const hitFrom = x => { const brand = String(brandOf(x)); return { id: x.id || x.perfume_id, name: stripBrand(x.name, brand), brand, year: x.year || '', conc: x.concentration || '', img: imgUrl(x.thumbnail_url || x.image || x.images), score: x.score }; };
+const OSID = window.ACCORD_OSID || {}; // built-in perfume id -> OurScent id
+const osThumb = id => id && !PREVIEW ? `https://ourscent.online/perfume-images/${encodeURIComponent(id)}/images/img_1.jpg` : null;
 const OS_SEARCH = new Map(), OS_REC = new Map(), OS_MATCH = new Map(), PENDING = new Map();
 const once = (key, fn) => { if (PENDING.has(key)) return PENDING.get(key); const p = fn().finally(() => PENDING.delete(key)); PENDING.set(key, p); return p; };
 async function osSearch(q) {
@@ -194,7 +196,7 @@ function recNotes(rec) {
   let N = rec.notes || rec.pyramid || {}; const g = { top: [], heart: [], base: [] };
   if (Array.isArray(N)) N.forEach(n => g[layerOf(n)].push(n));
   else { g.top = N.top || N.head || []; g.heart = N.heart || N.middle || N.mid || []; g.base = N.base || N.bottom || []; }
-  const m = a => (Array.isArray(a) ? a : []).map(n => typeof n === 'string' ? { name: n } : { name: n.name || n.name_en || n.label || '', img: imgUrl(n.image || n.thumb || n.image_url), credit: credOf(n.image) }).filter(n => n.name);
+  const m = a => (Array.isArray(a) ? a : []).map(n => typeof n === 'string' ? { name: n } : { name: n.name || n.name_en || n.label || '', img: imgUrl((n.image && n.image.thumb) || n.thumb || n.image || n.image_url), credit: credOf(n.image) }).filter(n => n.name);
   return { top: m(g.top), heart: m(g.heart), base: m(g.base) };
 }
 function recAccords(rec) {
@@ -220,6 +222,7 @@ function bestMatch(list, p) {
   return r && r.s >= 20 ? r.x : null;
 }
 async function osMatch(p) {
+  if (OSID[p.id]) return { id: OSID[p.id], img: osThumb(OSID[p.id]) };
   if (OS_MATCH.has(p.id)) return OS_MATCH.get(p.id);
   return once('m:' + p.id, async () => { const m = bestMatch(await osSearch(((p.brand || '') + ' ' + p.name).trim()), p); OS_MATCH.set(p.id, m); return m; });
 }
@@ -234,16 +237,21 @@ function pOfItem(it) {
   else { p = OS_REC.get(it.pid); if (!p) { p = { id: 'os:' + it.pid, osid: it.pid, src: 'os', name: it.name, brand: it.brand || '', conc: '', top: [], heart: [], base: [], aud: 'u', loading: true }; loadRec(it.pid); } }
   REG.set(p.id, p); return p;
 }
-function loadRec(id) { if (OS_REC.has(id) || PENDING.has('r:' + id)) return; osRecord(id).then(() => { render(); if (st.sheet) renderSheet(); }).catch(() => {}); }
+const REC_FAIL = new Set();
+function loadRec(id) { if (OS_REC.has(id) || PENDING.has('r:' + id) || REC_FAIL.has(id)) return; osRecord(id).then(() => { render(); if (st.sheet) renderSheet(); }).catch(() => { REC_FAIL.add(id); if (st.sheet) renderSheet(); }); }
 const col = () => st.items.map(it => ({ it, p: pOfItem(it) }));
 const hasNotes = p => p.top.length + p.heart.length + p.base.length > 0;
 
 /* ---------- bottle photos ---------- */
 const IMG = new Map(); // perfume id -> url or null
 const ph = p => `<span class="ph"><svg viewBox="0 0 40 56" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="7" y="18" width="26" height="34" rx="6"/><path d="M16 18v-5h8v5M14 6h12v7H14z"/></svg><small>${esc((p.brand || '').slice(0, 22))}</small></span>`;
-const imgTag = (u, p) => `<img src="${esc(u)}" alt="${esc(p.name)} bottle" decoding="async" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ph',textContent:'·'}))">`;
-function mount(p, cls = '') { REG.set(p.id, p); const u = p.img || IMG.get(p.id); return `<div class="mount ${cls}" data-mount="${esc(p.id)}">${u ? imgTag(u, p) : ph(p)}</div>`; }
+const imgTag = (u, p) => `<img src="${esc(u)}" alt="${esc(p.name)} bottle" decoding="async" referrerpolicy="no-referrer" onerror="window.__accImgFail&&window.__accImgFail(this)">`;
+function mount(p, cls = '') { REG.set(p.id, p); const u = p.img || IMG.get(p.id) || osThumb(p.osid || OSID[p.id]); return `<div class="mount ${cls}" data-mount="${esc(p.id)}">${u ? imgTag(u, p) : ph(p)}</div>`; }
 const IMG_TRY = new Map();
+window.__accImgFail = el => { const m = el.closest('.mount[data-mount]'); const p = m && REG.get(m.dataset.mount); if (!p) { el.remove(); return; }
+  const bad = el.getAttribute('src'); m.innerHTML = ph(p); IMG.set(p.id, null);
+  // the direct photo link didn't work: ask OurScent for this perfume's photos once
+  const id = p.osid || OSID[p.id]; if (id) osRecord(id).then(r => { if (r.img && r.img !== bad) { IMG.set(p.id, r.img); document.querySelectorAll(`[data-mount="${CSS.escape(p.id)}"]`).forEach(x => x.innerHTML = imgTag(r.img, p)); } }).catch(() => {}); };
 async function findImg(p) {
   if (p.img || IMG.has(p.id)) return p.img || IMG.get(p.id);
   let u = null;
@@ -497,7 +505,7 @@ function sheetPerfume(s) {
   const { p, it } = R; const P = hasNotes(p) ? profile(p) : null;
   // A perfume from our list: fetch its OurScent record for note photos (shown per visit, not stored).
   let rec = p.osid ? OS_REC.get(p.osid) : null;
-  if (!p.osid && !String(p.id).startsWith('c:')) { const m = OS_MATCH.get(p.id); if (m) { rec = OS_REC.get(m.id); if (!rec) loadRec(m.id); } else if (!OS_MATCH.has(p.id)) osMatch(p).then(m2 => { if (m2) loadRec(m2.id); }).catch(() => {}); }
+  if (!p.osid && !String(p.id).startsWith('c:')) { const m = OSID[p.id] ? { id: OSID[p.id] } : OS_MATCH.get(p.id); if (m) { rec = OS_REC.get(m.id); if (!rec) loadRec(m.id); } else if (!OS_MATCH.has(p.id)) osMatch(p).then(m2 => { if (m2) loadRec(m2.id); }).catch(() => {}); }
   const meta = rec && rec.noteMeta; const img = p.img || (rec && rec.img) || IMG.get(p.id);
   const pp = img ? { ...p, img } : p;
   let h = `<div style="display:flex;justify-content:flex-end;margin-bottom:-36px;position:relative;z-index:2"><button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>
@@ -512,7 +520,9 @@ function sheetPerfume(s) {
   h += `<div class="blk"><h3>When to wear</h3><div class="wear">${wear.map(([l, ic, x]) => `<div>${ic}<b>${l}</b><i style="--w:${Math.round(x * 100)}%"></i></div>`).join('')}</div>
   <p class="nowline"><span class="tag ${fc}">${fw}</span> ${st.wx ? `In ${esc((st.prof.city || '').split(',')[0])} right now: ${esc(why)}.` : esc(why) + '.'}</p></div>`;
   const T = meta && (meta.top.length + meta.heart.length + meta.base.length) ? meta : { top: p.top.map(n => ({ name: n })), heart: p.heart.map(n => ({ name: n })), base: p.base.map(n => ({ name: n })) };
-  const tile = n => `<div class="nt" title="${esc(n.credit || n.name)}"><div class="ni">${n.img ? `<img src="${esc(n.img)}" alt="${esc(n.name)}" loading="lazy" referrerpolicy="no-referrer">` : `<span>${esc(n.name[0] || '')}</span>`}</div>${esc(n.name)}</div>`;
+  const rid = p.osid || OSID[p.id] || (OS_MATCH.get(p.id) || {}).id;
+  const waiting = !meta && rid && !REC_FAIL.has(rid);
+  const tile = n => `<div class="nt" title="${esc(n.credit || n.name)}"><div class="ni">${n.img ? `<img src="${esc(n.img)}" alt="${esc(n.name)}" decoding="async" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:this.alt[0]||''}))">` : waiting ? '<i class="shim"></i>' : `<span>${esc(n.name[0] || '')}</span>`}</div>${esc(n.name)}</div>`;
   const tiers = [['Top notes', 'first 30 minutes', T.top], ['Heart (middle) notes', '30 minutes to 3 hours', T.heart], ['Base notes', '3 hours on', T.base]].filter(x => x[2].length);
   const creds = [...new Set([...T.top, ...T.heart, ...T.base].filter(n => n.img && n.credit).map(n => n.name + ': ' + n.credit))];
   h += `<div class="blk"><h3>Notes</h3>${tiers.map(([t, w, a]) => `<div class="tier"><h4>${t}<small>${w}</small></h4><div class="notes">${a.map(tile).join('')}</div></div>`).join('')}
@@ -642,6 +652,13 @@ function gateOnboard(err = '') {
 }
 
 /* ---------- events ---------- */
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-open],[data-item]'); if (!b || PREVIEW) return;
+  let p = null;
+  if (b.dataset.item) { const it = st.items.find(x => x.id === b.dataset.item); p = it && pOfItem(it); }
+  else { const R = resolveRef(b.dataset.open); p = R && R.p; }
+  const id = p && (p.osid || OSID[p.id]); if (id) loadRec(id);
+}, { passive: true });
 document.addEventListener('click', e => guard(async () => {
   const t = e.target.closest('button,[data-backdrop]'); if (!t) return;
   if (t.matches('[data-backdrop]')) { if (e.target === t) closeSheet(); return; }
