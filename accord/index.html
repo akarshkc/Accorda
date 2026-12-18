@@ -164,8 +164,8 @@ select.in{appearance:none;-webkit-appearance:none;background-image:linear-gradie
 .sheethead p{margin:6px 0 0;color:var(--mute);font-size:15.5px}
 
 /* perfume page */
-.hero .mount{aspect-ratio:1/1;max-height:380px;margin:0 auto 18px;width:100%}
-.hero .mount img{padding:22px}
+.hero .mount{height:clamp(240px,70vw,380px);aspect-ratio:auto;margin:0 auto 18px;width:100%;position:relative}
+.hero .mount img{position:absolute;inset:0;width:100%;height:100%;padding:22px}
 .ptitle{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 .ptitle h2{font-size:40px}
 .heart{flex:none;width:56px;height:56px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--mute);display:grid;place-items:center;margin-top:4px;transition:transform .15s,background .2s,color .2s,border-color .2s}
