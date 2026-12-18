@@ -129,9 +129,14 @@ function profile(p){
 }
 const cos=(a,b)=>{let d=0,na=0,nb=0;Object.keys(ACC).forEach(k=>{const x=a[k]||0,y=b[k]||0;d+=x*y;na+=x*x;nb+=y*y});return d/(Math.sqrt(na*nb)||1)};
 const has=(P,k,t=.1)=>(P.v[k]||0)>=t;
+// Michael Edwards' Fragrance Wheel (2010 order): Floral 0, Soft Floral 1, Floral Amber 2, Soft Amber 3, Amber 4, Woody Amber 5,
+// Woods 6, Mossy Woods 7, Dry Woods 8, Aromatic 9, Citrus 10, Water 11, Green 12, Fruity 13.
+// Neighbours blend naturally; opposites are complementary contrasts.
+const WHEEL={floral:0,powdery:1,musk:1,warmspice:2,gourmand:3,amber:4,oud:5,woody:6,earthy:7,leather:8,smoky:8,aromatic:9,freshspice:9,citrus:10,fresh:11,green:12,fruity:13};
+function wheelPos(P){let x=0,y=0;P.dom.slice(0,3).forEach(([k,w])=>{if(WHEEL[k]==null)return;const t=WHEEL[k]/14*2*Math.PI;x+=Math.cos(t)*w;y+=Math.sin(t)*w});if(!x&&!y)return null;let t=Math.atan2(y,x);if(t<0)t+=2*Math.PI;return t/(2*Math.PI)*14}
 function pair(a,b){
  const A=profile(a),B=profile(b);const sim=cos(A.v,B.v);const diff=Math.abs(A.heavy-B.heavy);
- let s=42;const why=[];const shared=[...A.canon].filter(x=>B.canon.has(x));
+ let s=40;const why=[];const shared=[...A.canon].filter(x=>B.canon.has(x));
  if(shared.length){s+=Math.min(9,shared.length*3);why.push('Shared notes act as a bridge: '+shared.slice(0,4).join(', ')+'.')}
  s+=12*Math.max(0,1-Math.abs(sim-.5)/.5);
  if(sim>.86){s-=16;why.push('They are very alike, so layering adds little. Wear one or the other.')}
@@ -142,8 +147,11 @@ function pair(a,b){
  const X=(k1,k2,t=.1)=>(has(A,k1,t)&&has(B,k2,t))||(has(B,k1,t)&&has(A,k2,t));
  const rules=[
   [()=>X('citrus','woody')||X('citrus','amber')||X('fresh','woody'),9,'Citrus or marine freshness lifts a woody or amber base.'],
-  [()=>X('aromatic','gourmand'),10,'Lavender and herbs with vanilla or tonka is a classic pairing.'],
-  [()=>X('floral','oud',.08),12,'Rose and florals soften oud, a well-loved pairing.'],
+  [()=>X('aromatic','gourmand',.15),10,'Herbs with tonka or vanilla follow the fougère accord (Houbigant, 1882).'],
+  [()=>X('citrus','earthy',.15),10,'Citrus over moss or patchouli echoes the chypre accord (Coty, 1917).'],
+  [()=>X('citrus','gourmand',.15),9,'Citrus over vanilla echoes the amber accord of Guerlain\'s Shalimar (1925).'],
+  [()=>X('floral','gourmand',.18)||X('powdery','gourmand',.18),8,'Rose, jasmine or iris with vanilla and tonka echoes the Guerlinade.'],
+  [()=>X('floral','oud',.08),12,'Rose against oud is the classic Arabian contrast.'],
   [()=>X('powdery','leather',.06),9,'Iris with leather reads as soft suede.'],
   [()=>X('gourmand','smoky',.06),8,'Vanilla with tobacco or smoke gives a warm, boozy depth.'],
   [()=>X('fruity','woody')||X('fruity','leather',.06),6,'Fruit over woods or leather keeps the blend lively.'],
@@ -152,12 +160,14 @@ function pair(a,b){
   [()=>X('fresh','earthy'),5,'Marine notes over moss and vetiver smell like a coastline.']];
  rules.filter(([f])=>f()).sort((x,y)=>y[1]-x[1]).slice(0,2).forEach(([f,pt,t])=>{s+=pt;why.push(t)});
  const clash=[
-  [()=>X('fresh','gourmand',.14),-14,'Marine notes with sweet vanilla or tonka can turn sour or soapy. Test on skin first.'],
   [()=>A.heavy>.66&&B.heavy>.66,-12,'Both are heavy, so together they can feel dense and loud. Use one spray each.'],
   [()=>has(A,'oud',.08)&&has(B,'oud',.08),-8,'Two ouds compete with each other.'],
   [()=>has(A,'gourmand',.22)&&has(B,'gourmand',.22),-7,'Two sweet perfumes can become cloying.'],
   [()=>X('fresh','leather',.1),-6,'Aquatic notes and leather rarely meet well.']];
- clash.forEach(([f,pt,t])=>{if(f()){s+=pt;why.push(t)}});
+ const warn=[];clash.forEach(([f,pt,t])=>{if(f()){s+=pt;warn.push(t)}});
+ const wa=wheelPos(A),wb=wheelPos(B);if(wa!=null&&wb!=null){const d=Math.min(Math.abs(wa-wb),14-Math.abs(wa-wb));
+  if(d<=1.2){s+=4;why.push('Neighbours on the fragrance wheel, so they blend naturally.')}else if(d>=6){s+=3;why.push('Opposites on the fragrance wheel: a deliberate contrast.')}}
+ const ruleLines=new Set(rules.map(r=>r[2]));why.sort((x,y)=>(ruleLines.has(y)?1:0)-(ruleLines.has(x)?1:0));why.unshift(...warn);
  const raw=s;s=Math.round(Math.max(15,Math.min(96,s)));
  const [heavy,light]=A.heavy>=B.heavy?[a,b]:[b,a];
  const how=diff<.08?`Spray them side by side: ${heavy.name} on one wrist and the chest, ${light.name} on the other wrist and the neck.`:`Apply ${heavy.name} first (${/attar|oil/i.test(heavy.conc||'')?'one dab':'one spray'} on the chest or inner arms), let it dry for a minute, then ${light.name} on top at the neck${diff>.3?' (two sprays, so it isn\'t buried)':''}.`;
