@@ -386,11 +386,11 @@ const OCC = {
   office: { label: 'Office', for: 'the office', want: { fresh: .35, citrus: .3, aromatic: .3, musk: .3, powdery: .2, green: .2, woody: .1 }, avoid: { oud: .4, gourmand: .3, smoky: .35, leather: .25, amber: .15 }, quiet: 1, cap: 3 },
   wedding: { label: 'Wedding', for: 'a wedding', want: { floral: .3, amber: .3, oud: .3, warmspice: .25, woody: .15, gourmand: .1 }, avoid: { citrus: .1 }, quiet: 0, bold: 1, evening: 1 },
   date: { label: 'Date', for: 'a date', want: { gourmand: .3, amber: .3, musk: .3, floral: .2, warmspice: .2, leather: .15 }, avoid: { green: .2, aromatic: .1 }, quiet: 0, bold: 1, evening: 1 },
-  temple: { label: 'Temple', for: 'the temple', want: { woody: .3, floral: .25, earthy: .2, musk: .2, smoky: .15 }, avoid: { gourmand: .3, leather: .35, fruity: .15 }, quiet: 1, cap: 3 },
+  worship: { label: 'Place of worship', for: 'a place of worship', want: { woody: .3, floral: .25, earthy: .2, musk: .2, smoky: .15 }, avoid: { gourmand: .3, leather: .35, fruity: .15 }, quiet: 1, cap: 3 },
   gym: { label: 'Gym', for: 'the gym', want: { fresh: .45, citrus: .4, green: .25 }, avoid: { gourmand: .4, amber: .35, oud: .45, leather: .35, warmspice: .25 }, quiet: 2, cap: 2 }
 };
-const OCC_ORDER = ['every', 'office', 'wedding', 'date', 'temple', 'gym'];
-st.occ = LS.get('accord.occ', 'every'); if (!OCC[st.occ]) st.occ = 'every';
+const OCC_ORDER = ['every', 'office', 'wedding', 'date', 'worship', 'gym'];
+st.occ = LS.get('accord.occ', 'every'); if (st.occ === 'temple') st.occ = 'worship'; if (!OCC[st.occ]) st.occ = 'every';
 st.place = LS.get('accord.place', 'out');
 // In an air-conditioned room the weather outside matters little, and a strong scent carries further.
 const withWx = (wx, fn) => { const o = st.wx; st.wx = wx; try { return fn(); } finally { st.wx = o; } };
@@ -418,6 +418,12 @@ function wearToday(ready) {
 }
 
 /* ---------- Should I buy this? ---------- */
+// Where the user is: India gets its own seasons (with the monsoon); everywhere else uses the four seasons of their hemisphere.
+const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })();
+const inIndia = () => { const p = st.prof || {}; if (p.lat != null && p.lon != null) return p.lat > 6 && p.lat < 37.5 && p.lon > 68 && p.lon < 97.5 && !(p.lat < 10 && p.lon > 79.6); return /^Asia\/(Kolkata|Calcutta)$/.test(TZ); };
+const NORTH = [['Dec–Feb', [0, 0, 0, 1]], ['Mar–May', [1, 0, 0, 0]], ['Jun–Aug', [0, 1, 0, 0]], ['Sep–Nov', [0, 0, 1, 0]]];
+const SOUTH = [['Dec–Feb', [0, 1, 0, 0]], ['Mar–May', [0, 0, 1, 0]], ['Jun–Aug', [0, 0, 0, 1]], ['Sep–Nov', [1, 0, 0, 0]]];
+const monthsHere = () => inIndia() ? IN_MONTHS : (st.prof && st.prof.lat < 0 ? SOUTH : NORTH);
 const IN_MONTHS = [['Dec–Feb', [0, .2, .5, 1]], ['Mar–May', [.4, 1, 0, 0]], ['Jun–Sep', [.8, .6, .3, 0]], ['Oct–Nov', [.4, .2, 1, .3]]];
 function buyCheck(p) {
   const mine = col().filter(x => hasNotes(x.p)); if (!mine.length || !hasNotes(p)) return null;
@@ -425,8 +431,9 @@ function buyCheck(p) {
   const sims = mine.map(x => ({ x, s: cos(P.v, profile(x.p).v) })).sort((a, b) => b.s - a.s); const top = sims[0];
   const cover = {}; mine.forEach(x => Object.entries(profile(x.p).v).forEach(([a, v]) => cover[a] = Math.max(cover[a] || 0, v)));
   const gaps = P.dom.slice(0, 3).filter(([a, v]) => v > .12 && (cover[a] || 0) < .08).map(([a]) => ACC[a][0].toLowerCase());
-  // Indian seasons scored from the perfume's season profile; humid monsoon is hard on heavy, sweet scents
-  const sc = IN_MONTHS.map(([lab, w], i) => { let v = w.reduce((s, x, j) => s + x * P.seas[j], 0) / w.reduce((s, x) => s + x, 0); if (i === 2) v -= .25 * Math.max(0, P.heavy - .5) + .2 * (P.v.gourmand || 0); return [lab, v]; });
+  // Seasons where the user lives, scored from the perfume's season profile; in India the humid monsoon is hard on heavy, sweet scents
+  const MS = monthsHere();
+  const sc = MS.map(([lab, w], i) => { let v = w.reduce((s, x, j) => s + x * P.seas[j], 0) / w.reduce((s, x) => s + x, 0); if (MS === IN_MONTHS && i === 2) v -= .25 * Math.max(0, P.heavy - .5) + .2 * (P.v.gourmand || 0); return [lab, v]; });
   const mx = Math.max(...sc.map(x => x[1]), .01); const good = sc.filter(x => x[1] >= mx * .72).map(x => x[0]);
   const near = top.s > .86, close = top.s > .7;
   const verdict = near ? ['Skip', 'no', `Very close to ${top.x.p.name}, which you own.`]
@@ -441,7 +448,7 @@ function buyCheck(p) {
 const TRIP_ALIAS = { goa: 'Panaji', 'north goa': 'Mapusa', 'south goa': 'Margao', coorg: 'Madikeri', kodagu: 'Madikeri', ladakh: 'Leh', kashmir: 'Srinagar', andaman: 'Port Blair', andamans: 'Port Blair', kerala: 'Kochi', sikkim: 'Gangtok', meghalaya: 'Shillong', himachal: 'Shimla', rajasthan: 'Jaipur', uttarakhand: 'Dehradun', 'rann of kutch': 'Bhuj', kutch: 'Bhuj', wayanad: 'Kalpetta', munnar: 'Munnar', ooty: 'Ooty', kodaikanal: 'Kodaikanal' };
 async function tripSearch(q) {
   const a = TRIP_ALIAS[norm(q)]; const title = q.trim().replace(/\b\w/g, c => c.toUpperCase());
-  const [inR, allR] = await Promise.all([geocode(a || q, 'IN').catch(() => []), a ? Promise.resolve([]) : geocode(q).catch(() => [])]);
+  const [inR, allR] = await Promise.all([geocode(a || q, inIndia() ? 'IN' : '').catch(() => []), a ? Promise.resolve([]) : geocode(q).catch(() => [])]);
   const seen = new Set(); const out = [];
   [...inR.map(r => a ? { ...r, name: title, admin1: r.name + ', ' + (r.admin1 || '') } : r), ...allR].forEach(r => { if (!seen.has(r.id)) { seen.add(r.id); out.push(r); } });
   return out.slice(0, 6);
@@ -748,7 +755,7 @@ function wearSteps(a, b, C) {
   if (T) html += `<p class="hn">${esc(T.x.p.name)} adds ${esc(T.adds)} neither has.</p>`;
   return html + '</div>';
 }
-const MOOD = { citrus: 'Bright & citrusy', fresh: 'Fresh & clean', green: 'Green & crisp', aromatic: 'Barbershop fresh', fruity: 'Fruity', floral: 'Flowery', freshspice: 'Peppery & lively', powdery: 'Soft & powdery', musk: 'Clean & musky', woody: 'Bold & woody', earthy: 'Earthy & mossy', warmspice: 'Warm & spicy', leather: 'Leathery & rugged', gourmand: 'Sweet & cosy', amber: 'Warm amber glow', smoky: 'Smoky & dark', oud: 'Rich oud' };
+const MOOD = { citrus: 'Bright & citrusy', fresh: 'Fresh & clean', green: 'Green & crisp', aromatic: 'Herbal & fresh', fruity: 'Fruity', floral: 'Flowery', freshspice: 'Peppery & lively', powdery: 'Soft & powdery', musk: 'Clean & musky', woody: 'Bold & woody', earthy: 'Earthy & mossy', warmspice: 'Warm & spicy', leather: 'Leathery & rugged', gourmand: 'Sweet & cosy', amber: 'Warm amber glow', smoky: 'Smoky & dark', oud: 'Rich oud' };
 // What a partner adds to a perfume: the strongest accord it brings that the first one lacks.
 function moodOf(base, q) { const B = profile(base).v; const Q = profile(q).dom; const add = Q.find(([k, x]) => x > .1 && (B[k] || 0) < .08) || Q[0]; return add ? (MOOD[add[0]] || ACC[add[0]][0]) : ''; }
 function suggestFor(p, others) {
@@ -784,12 +791,12 @@ function resolveRef(ref) {
 const pk0 = (p, s) => s.conc ? { ...p, conc: CONC[s.conc].label } : p;
 const CREDITS = new Set(); // photo credits seen this visit, listed in the profile
 const ACC_COL = name => { const s = String(name).toLowerCase(); const hit = RULES.find(r => r[1].test(s)); const key = hit ? hit[0] : Object.keys(ACC).find(k => ACC[k][0].toLowerCase().includes(s.split(' ')[0])); return key ? ACC[key][1] : 'var(--accent)'; };
-// Price in India: one line that opens today's prices from Indian shops (no reliable price data to show a number).
+// Price: one line that opens today's prices from shops near the user (no reliable price data to show a number).
 function priceLine(p, s, it) {
   if (String(p.id).startsWith('c:')) return '';
   const k = (it && it.custom && it.custom.conc && concKey({ conc: it.custom.conc })) || s.conc || concKey(p);
-  const q = [p.brand, p.name, k ? CONC_Q[k] || CONC[k].label : '', 'price India'].filter(Boolean).join(' ');
-  return `<p class="pricehint"><a href="https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer">See today's price in India →</a></p>`;
+  const q = [p.brand, p.name, k ? CONC_Q[k] || CONC[k].label : '', 'price'].filter(Boolean).join(' ');
+  return `<p class="pricehint"><a href="https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer">See today's price →</a></p>`;
 }
 function sheetPerfume(s) {
   const R = resolveRef(s.ref); if (!R) return head('Not found');
@@ -800,11 +807,11 @@ function sheetPerfume(s) {
   const meta = rec && rec.noteMeta; const img = p.img || (rec && rec.img) || IMG.get(p.id);
   const pp = img ? { ...p, img } : p;
   let h = `<div style="display:flex;justify-content:flex-end;margin-bottom:-36px;position:relative;z-index:2"><button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>
-  <div class="hero">${mount(pp)}</div><div class="ptitle"><div><p class="eyebrow">${esc(p.brand)}</p><h2>${esc(p.name)}</h2><p>${esc([p.conc, p.year, AUDN[p.aud] || ''].filter(Boolean).join(' · '))}</p>${priceLine(p, s, it)}</div>${(() => { const on = isFav(favKey(s.ref)); return `<button class="heart${on ? ' on' : ''}" data-fav="${esc(s.ref)}" aria-pressed="${on}" aria-label="${on ? 'Remove from favourites' : 'Add to favourites'}">${I.heart}</button>`; })()}</div>
+  <div class="hero">${mount(pp)}</div><div class="ptitle"><div><p class="eyebrow">${esc(p.brand)}</p><h2>${esc(p.name)}</h2><p>${esc([p.conc, p.year].filter(Boolean).join(' · '))}</p>${priceLine(p, s, it)}</div>${(() => { const on = isFav(favKey(s.ref)); return `<button class="heart${on ? ' on' : ''}" data-fav="${esc(s.ref)}" aria-pressed="${on}" aria-label="${on ? 'Remove from favourites' : 'Add to favourites'}">${I.heart}</button>`; })()}</div>
   <div class="acts">${it ? `<button class="btn" data-remove="${esc(it.id)}">Remove from collection</button>` : `<button class="btn a" data-add="${esc(s.ref)}">${I.plus} Add to collection</button>`}</div>`;
   const B = !it && P ? buyCheck(pk0(p, s)) : null;
   if (B) h += `<div class="buy"><p class="eyebrow">Should I buy it?</p><div class="bv"><span class="tag ${B.verdict[1]}">${B.verdict[0]}</span> ${esc(B.verdict[2])}</div>
-  <ul><li><span>Closest you own</span><b>${B.top.s >= .3 ? esc(B.top.x.p.name) + ' · ' + Math.round(B.top.s * 100) + '% alike' : 'Nothing like it yet'}</b></li><li><span>Best months in India</span><b>${B.good.length === 4 ? 'All year' : esc(B.good.join(', '))}</b></li><li><span>Lasts about</span><b>${hrs(lasting(pk0(p, s), rec))}</b></li></ul></div>`;
+  <ul><li><span>Closest you own</span><b>${B.top.s >= .3 ? esc(B.top.x.p.name) + ' · ' + Math.round(B.top.s * 100) + '% alike' : 'Nothing like it yet'}</b></li><li><span>Best months where you live</span><b>${B.good.length === 4 ? 'All year' : esc(B.good.join(', '))}</b></li><li><span>Lasts about</span><b>${hrs(lasting(pk0(p, s), rec))}</b></li></ul></div>`;
   if (!P) return h + (p.loading ? `<div class="blk"><div class="r" style="padding:0"><span class="spin"></span><span class="mute small">Loading notes…</span></div></div>` : `<p class="mute">No notes for this perfume yet.</p>`);
   const acc = (rec && rec.accords) || p.accords || P.dom.slice(0, 7).map(([k, x]) => ({ name: ACC[k][0], w: x / P.dom[0][1], c: ACC[k][1] }));
   h += `<div class="blk"><h3>Main accords</h3><div class="acc">${acc.map(a => `<div style="width:${Math.round(a.w * 100)}%;background:${a.c || ACC_COL(a.name)}">${esc(a.name)}</div>`).join('')}</div></div>`;
@@ -913,24 +920,23 @@ function sheetPick(s) {
 const segs = (name, val, opts) => `<div class="seg" data-seg="${name}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${val === v}">${l}</button>`).join('')}</div>`;
 function profileFields(p) {
   return `<label class="f"><span>Name <span class="mute">(optional)</span></span><input class="in" name="name" maxlength="40" value="${esc(p.name || '')}" autocomplete="given-name"></label>
-  <div class="f" style="margin-bottom:16px"><span class="fl">I am</span>${segs('gender', p.gender, [['female', 'Female'], ['male', 'Male'], ['other', 'Prefer not to say']])}</div>
+  <div class="f" style="margin-bottom:16px"><span class="fl">I am</span>${segs('gender', p.gender, [['female', 'Woman'], ['male', 'Man'], ['nonbinary', 'Non-binary'], ['other', 'Prefer not to say']])}</div>
   <label class="f"><span>Age</span><input class="in" name="age" type="number" inputmode="numeric" min="13" max="110" required value="${esc(ageNow() || '')}"></label>
   <p class="note">Just your age. Accord adds a year for you every year.</p>`;
 }
 function sheetProfile() {
   const p = st.prof || {};
   return head('Your profile', st.user ? esc(st.user.email) : 'Saved on this device') + `<form data-form="profile">${profileFields(p)}
-  <div class="f" style="margin-bottom:16px"><span class="fl">Suggest perfumes made for</span>${segs('suggest', p.suggest || 'a', [['a', 'Everyone'], ['f', 'Women + unisex'], ['m', 'Men + unisex']])}</div>
+  <div class="f" style="margin-bottom:16px"><span class="fl">Show perfumes</span>${segs('suggest', p.suggest || 'a', [['a', 'All'], ['f', 'Women’s & unisex'], ['m', 'Men’s & unisex']])}</div>
   <div class="f" style="margin-bottom:20px"><span class="fl">City</span><button type="button" class="btn full" data-act="city" style="justify-content:flex-start">${I.pin} ${esc(p.city || 'Choose your city')}</button></div>
   <button class="btn p full" type="submit">Save</button></form>
   ${CREDITS.size ? `<details class="credits" style="margin-top:18px"><summary>Photo credits</summary>${[...CREDITS].map(esc).join('<br>')}</details>` : ''}
   <div class="menu" style="margin-top:22px">${st.sb ? `<button data-act="signout"><span class="ico">${I.out}</span><span>Sign out</span></button>` : `<div class="mi"><span class="ico">${I.user}</span><span>Saved on this device<small>Sign-in isn't switched on yet, so your collection stays on this device.</small></span></div>`}</div>`;
 }
-const CITIES = [['Andhra Pradesh', ['Visakhapatnam', 'Vijayawada', 'Amaravati']], ['Assam', ['Guwahati']], ['Bihar', ['Patna']], ['Chandigarh', ['Chandigarh']], ['Chhattisgarh', ['Raipur']], ['Delhi', ['New Delhi']], ['Goa', ['Panaji']], ['Gujarat', ['Ahmedabad', 'Surat', 'Vadodara']], ['Haryana', ['Gurugram', 'Faridabad']], ['Himachal Pradesh', ['Shimla']], ['Jammu and Kashmir', ['Srinagar', 'Jammu']], ['Jharkhand', ['Ranchi']], ['Karnataka', ['Bengaluru', 'Mysuru', 'Mangaluru', 'Hubballi']], ['Kerala', ['Kochi', 'Thiruvananthapuram', 'Kozhikode', 'Palakkad', 'Thrissur']], ['Madhya Pradesh', ['Bhopal', 'Indore']], ['Maharashtra', ['Mumbai', 'Pune', 'Nagpur', 'Nashik']], ['Odisha', ['Bhubaneswar']], ['Puducherry', ['Puducherry']], ['Punjab', ['Ludhiana', 'Amritsar']], ['Rajasthan', ['Jaipur', 'Udaipur', 'Jodhpur']], ['Tamil Nadu', ['Chennai', 'Coimbatore', 'Madurai']], ['Telangana', ['Hyderabad']], ['Uttar Pradesh', ['Lucknow', 'Noida', 'Varanasi', 'Kanpur']], ['Uttarakhand', ['Dehradun']], ['West Bengal', ['Kolkata']]];
 function sheetCity(s) {
   const cur = st.prof && st.prof.city || '';
   return head('Your city', 'Accord uses the live weather here to suggest what to wear.') + `
-  <label class="f"><span>Choose a city</span><select class="in" data-cityselect><option value="">Select…</option>${CITIES.map(([stt, cs]) => `<optgroup label="${esc(stt)}">${cs.map(c => { const v = c + ', ' + stt; return `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(c)}</option>`; }).join('')}</optgroup>`).join('')}</select></label>
+  ${placePicker()}
   <button class="btn full" data-act="gps" style="margin-bottom:18px">${I.locate} Use where I am now</button>
   <label class="f"><span>Somewhere else</span><input class="in" data-citysearch placeholder="Type any city in the world" value="${esc(s.q || '')}" autocomplete="off"></label>
   <div id="cityRes">${cityRes(s)}</div>`;
@@ -939,13 +945,56 @@ const cityRes = s => (s.res || []).map((r, i) => `<button class="pairrow" data-c
 function sheetRemove(s) { return head('Remove ' + esc(s.name) + '?', 'It will be taken out of your collection. You can add it again any time.') + `<div class="stack" style="margin-top:8px"><button class="btn p full" data-confirmremove="${esc(s.id)}">Remove</button><button class="btn full" data-act="close">Keep it</button></div>`; }
 function sheetNewPass() { return head('Choose a new password') + `<form data-form="newpass"><label class="f"><span>New password</span><input class="in" name="pw" type="password" minlength="8" required autocomplete="new-password"></label><button class="btn p full">Save password</button></form>`; }
 
+/* ---------- place picker: every country, every state or region, every district, city and town ---------- */
+// Place lists: Countries States Cities Database (ODbL 1.0) and India's districts (Wikipedia, Nov 2026). Served from this app; nothing is sent anywhere.
+const GEO = { world: null, c: {} };
+const geoWorld = async () => GEO.world || (GEO.world = await getJSON('/geo/world.json', 15000));
+const geoCountry = async cc => GEO.c[cc] || (GEO.c[cc] = await getJSON('/geo/c/' + cc + '.json', 20000).catch(() => ({})));
+st.pick = st.pick || {};
+const guessCC = () => { if (inIndia()) return 'IN'; const m = String(navigator.language || '').match(/-([A-Z]{2})\b/); return m ? m[1] : ''; };
+const placePicker = () => `<div data-place><label class="f"><span>Country</span><select class="in" data-pcountry><option value="">Loading…</option></select></label>
+  <label class="f"><span>State or region</span><select class="in" data-pstate disabled><option value="">Choose a country first</option></select></label>
+  <label class="f"><span>District, city or town</span><select class="in" data-pcity disabled><option value="">Choose a state first</option></select></label></div>`;
+const opt = (v, l, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
+async function hydratePicker() {
+  const root = $('[data-place]'); if (!root) return; const P = st.pick; const W = await geoWorld();
+  if (!P.cc) P.cc = guessCC(); if (!W.some(c => c[0] === P.cc)) P.cc = '';
+  root.querySelector('[data-pcountry]').innerHTML = opt('', 'Select…') + W.map(c => opt(c[0], c[1], c[0] === P.cc)).join('');
+  await fillStates(root);
+}
+async function fillStates(root) {
+  const P = st.pick, W = await geoWorld(), C = W.find(c => c[0] === P.cc), sel = root.querySelector('[data-pstate]'), cs = root.querySelector('[data-pcity]');
+  cs.disabled = true; cs.innerHTML = opt('', 'Choose a state first');
+  if (!C) { sel.disabled = true; sel.innerHTML = opt('', 'Choose a country first'); return; }
+  sel.disabled = false; sel.innerHTML = opt('', 'Select…') + (C[4].length ? C[4] : [[C[1], C[2], C[3]]]).map(s => opt(s[0], s[0], s[0] === P.state)).join('');
+  if (P.state) await fillCities(root);
+}
+async function fillCities(root) {
+  const P = st.pick, cs = root.querySelector('[data-pcity]'); cs.disabled = true; cs.innerHTML = opt('', 'Loading…');
+  const D = (await geoCountry(P.cc))[P.state] || {}; P.list = { d: D.d || [], c: D.c || [] };
+  const parts = [];
+  if (P.list.d.length) parts.push(`<optgroup label="Districts">${P.list.d.map((n, i) => opt('d' + i, n)).join('')}</optgroup>`);
+  if (P.list.c.length) parts.push(`<optgroup label="${P.list.d.length ? 'Cities and towns' : 'Cities, towns and districts'}">${P.list.c.map((x, i) => opt('c' + i, x[0])).join('')}</optgroup>`);
+  if (!parts.length) parts.push(opt('s', 'All of ' + P.state));
+  cs.innerHTML = opt('', 'Select…') + parts.join(''); cs.disabled = false;
+}
+// The chosen place, with its map position (districts are looked up by name within their state).
+async function pickedPlace(v) {
+  const P = st.pick, W = await geoWorld(), C = W.find(c => c[0] === P.cc) || [], S = (C[4] || []).find(s => s[0] === P.state) || [P.state, C[2], C[3]];
+  let name, lat, lon;
+  if (v[0] === 'c') [name, lat, lon] = P.list.c[+v.slice(1)];
+  else if (v[0] === 'd') { name = P.list.d[+v.slice(1)]; const rs = await geocode(name.replace(/\s*\(.*\)/, ''), P.cc).catch(() => []); const r = rs.find(x => (x.admin1 || '').toLowerCase() === P.state.toLowerCase()) || rs.find(x => (x.admin1 || '').toLowerCase().includes(P.state.toLowerCase().split(' ')[0])); lat = r ? r.latitude : S[1]; lon = r ? r.longitude : S[2]; }
+  else { name = P.state; lat = S[1]; lon = S[2]; }
+  return { city: name === P.state ? name + ', ' + (C[1] || '') : name + ', ' + P.state, lat, lon };
+}
+
 /* ---------- city & location ---------- */
 async function geocode(name, country) {
   const u = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=6&language=en&format=json${country ? '&countryCode=' + country : ''}`;
   const j = await getJSON(u, 6000); return j.results || [];
 }
 async function setCity(city, lat, lon, quiet) { await saveProfile({ city, lat: +(+lat).toFixed(3), lon: +(+lon).toFixed(3) }); if (!quiet) toast('City set to ' + city.split(',')[0]); shell(); render(); loadWeather(true); }
-async function locateCity(v) { const [c, stt] = String(v || '').split(', '); const rs = await geocode(c, 'IN'); return rs.find(x => (x.admin1 || '').toLowerCase().includes((stt || '').split(' ')[0].toLowerCase())) || rs[0] || null; }
+async function locateCity(v) { const [c, stt] = String(v || '').split(', '); const rs = await geocode(c); return rs.find(x => (x.admin1 || '').toLowerCase().includes((stt || '').split(' ')[0].toLowerCase())) || rs[0] || null; }
 // Live location: on = the city and weather follow where you are (asks the phone once); off = the city you pick.
 let gpsWatch = null, gpsLast = null;
 const kmBetween = (a, b) => { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lon - a.lon); const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
@@ -1135,9 +1184,10 @@ function gateOnboard(err = '') {
   const p = st.prof || {};
   $('#app').innerHTML = `<div class="gate"><p class="eyebrow">Welcome to Accord</p><h1 style="font-size:44px;margin:6px 0 8px">Tell us about you</h1><p class="lead" style="margin-bottom:22px">So suggestions fit you and your weather.</p>
   <form data-form="onboard">${err ? `<p class="err">${esc(err)}</p>` : ''}${profileFields(p)}
-  <label class="f"><span>City</span><select class="in" name="city" required><option value="">Select your city…</option>${CITIES.map(([stt, cs]) => `<optgroup label="${esc(stt)}">${cs.map(c => `<option>${esc(c + ', ' + stt)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+  ${placePicker()}<input type="hidden" name="city" value=""><input type="hidden" name="lat" value=""><input type="hidden" name="lon" value="">
   <p class="note">You can change it any time from the top of the app, or use your current location.</p>
   <button class="btn p full" type="submit">Continue</button></form></div>`;
+  hydratePicker().catch(() => {});
 }
 
 /* ---------- events ---------- */
@@ -1191,7 +1241,7 @@ document.addEventListener('click', e => guard(async () => {
     }
     case 'brandmore': { const b = BRAND_FIND.get(norm(expandQ(st.q))); if (!b) return; await loadBrand(b, true); return renderResults(); }
     case 'profile': return openSheet({ kind: 'profile' });
-    case 'city': return openSheet({ kind: 'city' });
+    case 'city': openSheet({ kind: 'city' }); return hydratePicker();
     case 'gps': t.disabled = true; closeSheet(); return liveOn();
     case 'retry': OS_SEARCH.delete(norm(expandQ(st.q))); wState = {}; return onSearch(st.q);
     case 'theme': await saveProfile({ theme: (st.prof && st.prof.theme) === 'light' ? 'dark' : 'light' }); return themeBtn();
@@ -1216,6 +1266,15 @@ document.addEventListener('change', e => guard(async () => {
   if (e.target.matches('[data-tripdate]') && st.sheet) { st.sheet.start = e.target.value || ymd(new Date()); return runTrip(); }
   if (e.target.matches('[data-tripdays]') && st.sheet) { st.sheet.days = +e.target.value; return runTrip(); }
   if (e.target.id === 'camFile' || e.target.id === 'picFile') { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) await scanFiles(fs); }
+  if (e.target.matches('[data-pcountry]')) { st.pick = { cc: e.target.value }; return fillStates(e.target.closest('[data-place]')); }
+  if (e.target.matches('[data-pstate]')) { st.pick.state = e.target.value; return st.pick.state && fillCities(e.target.closest('[data-place]')); }
+  if (e.target.matches('[data-pcity]') && e.target.value) {
+    const pl = await pickedPlace(e.target.value); const f = e.target.closest('form');
+    if (f && f.dataset.form === 'onboard') { f.elements.city.value = pl.city; f.elements.lat.value = pl.lat == null ? '' : pl.lat; f.elements.lon.value = pl.lon == null ? '' : pl.lon; return; }
+    closeSheet(); if (st.prof && st.prof.gps) await liveOff(false);
+    if (pl.lat == null) throw new Error('Couldn\'t find the weather for ' + pl.city.split(',')[0] + '.');
+    return setCity(pl.city, pl.lat, pl.lon);
+  }
   if (e.target.matches('[data-cityselect]') && e.target.value) { const v = e.target.value; closeSheet(); if (st.prof && st.prof.gps) await liveOff(false); await saveProfile({ city: v }); shell(); render(); const r = await locateCity(v); if (!r) throw new Error('Couldn\'t find the weather for ' + v.split(',')[0] + '.'); await setCity(v, r.latitude, r.longitude); }
 }));
 document.addEventListener('submit', e => { e.preventDefault(); handleForm(e.target); });
@@ -1238,10 +1297,11 @@ function handleForm(f) {
         if (!(age >= 13 && age <= 110)) throw new Error('Enter an age between 13 and 110.');
         const patch = { name: (fd.name || '').trim(), gender: g, age, age_year: YEAR };
         if (kind === 'profile') { patch.suggest = segv('suggest') || 'a'; patch.theme = (st.prof && st.prof.theme) === 'light' ? 'light' : 'dark'; await saveProfile(patch); closeSheet(); shell(); render(); return toast('Profile saved'); }
-        patch.suggest = g === 'female' ? 'f' : g === 'male' ? 'm' : 'a'; patch.theme = 'dark';
-        patch.city = fd.city; patch.lat = null; patch.lon = null;
+        patch.suggest = 'a'; patch.theme = 'dark';
+        if (!fd.city) return gateOnboard('Choose your country, state and city.');
+        patch.city = fd.city; patch.lat = fd.lat === '' ? null : +(+fd.lat).toFixed(3); patch.lon = fd.lon === '' ? null : +(+fd.lon).toFixed(3);
         await saveProfile(patch); start();
-        locateCity(fd.city).then(r => r && setCity(fd.city, r.latitude, r.longitude, true)).catch(() => {}); // in the background
+        if (patch.lat == null) locateCity(fd.city).then(r => r && setCity(fd.city, r.latitude, r.longitude, true)).catch(() => {}); else loadWeather(true);
         return;
       }
       if (kind === 'manual') {
@@ -1264,6 +1324,8 @@ async function start() {
   applyTheme();
   if (st.sb && !st.user) return gateAuth('in', st.sbDown ? 'Sign-in is unavailable right now.' : '');
   if (!st.prof || !st.prof.gender || !st.prof.age) return gateOnboard();
+  // Sign-up used to set the perfume filter from gender; show everything unless the person chooses otherwise.
+  if (!LS.get('accord.neutral1', false)) { LS.set('accord.neutral1', true); if (st.prof.suggest && st.prof.suggest !== 'a') saveProfile({ suggest: 'a' }).catch(() => {}); }
   if (PREVIEW && !st.items.length && !LS.get('accord.seeded', false) && CFG.previewItems) { st.items = CFG.previewItems.filter(id => BYID[id]).map(id => ({ id: 'l' + id, pid: id, src: 'db', name: BYID[id].name, brand: BYID[id].brand })); LS.set('accord.items', st.items); LS.set('accord.seeded', true); }
   const t = location.hash.slice(1); if (TABS.some(x => x[0] === t)) st.tab = t;
   shell(); render(); loadWeather();

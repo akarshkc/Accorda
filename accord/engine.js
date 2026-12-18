@@ -158,8 +158,8 @@ function pair(a,b){
   [()=>X('citrus','earthy',.15),10,'Citrus over moss or patchouli echoes the chypre accord (Coty, 1917).'],
   [()=>X('citrus','gourmand',.15),9,'Citrus over vanilla echoes the amber accord of Guerlain\'s Shalimar (1925).'],
   [()=>X('floral','gourmand',.18)||X('powdery','gourmand',.18),8,'Rose, jasmine or iris with vanilla and tonka echoes the Guerlinade.'],
-  [()=>X('floral','oud',.08),12,'Rose against oud is the classic Arabian contrast.'],
-  [()=>ritual,10,'A perfume oil under a spray that shares its key note is the Arabian layering ritual.'],
+  [()=>X('floral','oud',.08),12,'Rose against oud is a classic contrast in perfumery.'],
+  [()=>ritual,10,'A perfume oil under a spray with the same key note is a time-honoured way to layer.'],
   // Daring pairings that once looked wrong and became signatures (only proven ones are listed)
   [()=>((/patchouli/.test(NA)&&/praline|caramel|chocolate|cocoa|candy|toffee/.test(NB)&&has(B,'gourmand',.2))||(/patchouli/.test(NB)&&/praline|caramel|chocolate|cocoa|candy|toffee/.test(NA)&&has(A,'gourmand',.2))),9,'Patchouli against sugar was the daring idea behind Mugler\'s Angel (1992).'],
   [()=>N(/violet/,/leather|suede/),7,'Violet against leather was the clash that made Dior\'s Fahrenheit (1988).'],
@@ -189,7 +189,7 @@ function pair(a,b){
 }
 
 /* ---------- Blend description: how the layered pair develops on skin ---------- */
-const ADJ={citrus:['bright and zesty','a zesty lift'],fresh:['airy and clean, like sea spray','a cool, salty breeze'],green:['crisp and leafy','a green snap'],aromatic:['herbal and clean','an herbal, barbershop freshness'],fruity:['juicy and fruity','a juicy note'],floral:['softly floral','a floral softness'],freshspice:['peppery and sparkling','a peppery edge'],powdery:['soft and powdery','a powdery, suede-like softness'],musk:['clean and skin-like','a soft musky haze'],woody:['dry and woody','a polished-wood backbone'],earthy:['earthy and mossy','an earthy depth'],warmspice:['warm and spiced','a warm spice glow'],leather:['smooth and leathery','a leathery edge'],gourmand:['creamy and sweet','a creamy sweetness'],amber:['warm and resinous','an amber glow'],smoky:['smoky and dark','a wisp of smoke'],oud:['deep and dark with oud','a dark oud richness']};
+const ADJ={citrus:['bright and zesty','a zesty lift'],fresh:['airy and clean, like sea spray','a cool, salty breeze'],green:['crisp and leafy','a green snap'],aromatic:['herbal and clean','a clean, herbal freshness'],fruity:['juicy and fruity','a juicy note'],floral:['softly floral','a floral softness'],freshspice:['peppery and sparkling','a peppery edge'],powdery:['soft and powdery','a powdery, suede-like softness'],musk:['clean and skin-like','a soft musky haze'],woody:['dry and woody','a polished-wood backbone'],earthy:['earthy and mossy','an earthy depth'],warmspice:['warm and spiced','a warm spice glow'],leather:['smooth and leathery','a leathery edge'],gourmand:['creamy and sweet','a creamy sweetness'],amber:['warm and resinous','an amber glow'],smoky:['smoky and dark','a wisp of smoke'],oud:['deep and dark with oud','a dark oud richness']};
 const list=a=>a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 const accOf=n=>{const s=n.toLowerCase();return RULES.filter(r=>r[1].test(s)).map(r=>r[0])};
 function phase(parts){
