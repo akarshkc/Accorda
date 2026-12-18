@@ -25,7 +25,7 @@ const I = {
   locate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>'
 };
 const SEASON_IC = [
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="10" r="2.2"/><path d="M12 7.8c0-2.5 1-4 0-4.8-1 .8 0 2.3 0 4.8zM14.2 10c2.5 0 4-1 4.8 0-.8 1-2.3 0-4.8 0zM12 12.2c0 2.5-1 4 0 4.8 1-.8 0-2.3 0-4.8zM9.8 10c-2.5 0-4 1-4.8 0 .8-1 2.3 0 4.8 0zM12 17v4"/></svg>',
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8"/><path d="M12 13c0-3.6-2.6-6-6.5-6 0 3.6 2.6 6 6.5 6z"/><path d="M12 11c0-3.3 2.3-5.6 6-5.6 0 3.3-2.3 5.6-6 5.6z"/><path d="M8 21h8"/></svg>',
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg>',
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19C5 10 11 5 19 5c0 8-5 14-14 14zM5 19l7-7"/></svg>',
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></svg>'
@@ -48,8 +48,8 @@ const firstName = () => (st.prof && st.prof.name || '').trim().split(/\s+/)[0] |
 /* ---------- theme ---------- */
 const mq = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
-  const t = (st.prof && st.prof.theme) || LS.get('accord.theme', 'system');
-  const dark = t === 'dark' || (t === 'system' && mq.matches);
+  const t = (st.prof && st.prof.theme) || LS.get('accord.theme', 'dark');
+  const dark = t !== 'light';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.querySelector('meta[name=theme-color]').content = dark ? '#111110' : '#F4F1EB';
 }
@@ -92,7 +92,7 @@ async function saveProfile(patch) {
     const row = { id: st.user.id, updated_at: new Date().toISOString() }; PF.forEach(k => { if (p[k] !== undefined) row[k] = p[k]; });
     const { error } = await st.sb.from('profiles').upsert(row); if (error) throw error;
   } else LS.set('accord.profile', p);
-  st.prof = p; LS.set('accord.theme', p.theme || 'system'); applyTheme(); cacheNow();
+  st.prof = p; LS.set('accord.theme', p.theme || 'dark'); applyTheme(); cacheNow();
 }
 function cacheNow() { if (st.sb && st.user) LS.set('accord.cache', { uid: st.user.id, prof: st.prof, items: st.items, favs: st.favs }); }
 function owned(x) {
@@ -583,9 +583,9 @@ function profileFields(p) {
 }
 function sheetProfile() {
   const p = st.prof || {};
-  return head('Your profile', st.user ? esc(st.user.email) : 'Saved on this device') + `<form data-form="profile">${profileFields(p)}
+  const light = p.theme === 'light';
+  return head('Your profile', st.user ? esc(st.user.email) : 'Saved on this device') + `<button type="button" class="togglerow" data-act="theme" role="switch" aria-checked="${light}"><span><b>Light mode</b><small>${light ? 'On. Turn off for dark mode.' : 'Off. Accord is in dark mode.'}</small></span><i class="tog"></i></button><form data-form="profile">${profileFields(p)}
   <div class="f" style="margin-bottom:16px"><span class="fl">Suggest perfumes made for</span>${segs('suggest', p.suggest || 'a', [['a', 'Everyone'], ['f', 'Women + unisex'], ['m', 'Men + unisex']])}</div>
-  <div class="f" style="margin-bottom:16px"><span class="fl">Appearance</span>${segs('theme', p.theme || 'system', [['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']])}</div>
   <div class="f" style="margin-bottom:20px"><span class="fl">City</span><button type="button" class="btn full" data-act="city" style="justify-content:flex-start">${I.pin} ${esc(p.city || 'Choose your city')}</button></div>
   <button class="btn p full" type="submit">Save</button></form>
   <div class="menu" style="margin-top:22px">${st.sb ? `<button data-act="signout"><span class="ico">${I.out}</span><span>Sign out</span></button>` : `<div class="mi"><span class="ico">${I.user}</span><span>Saved on this device<small>Sign-in isn't switched on yet, so your collection stays on this device.</small></span></div>`}</div>`;
@@ -699,6 +699,7 @@ document.addEventListener('click', e => guard(async () => {
     case 'city': return openSheet({ kind: 'city' });
     case 'gps': t.disabled = true; closeSheet(); return useGps();
     case 'retry': OS_SEARCH.delete(norm(expandQ(st.q))); wState = {}; return onSearch(st.q);
+    case 'theme': await saveProfile({ theme: (st.prof && st.prof.theme) === 'light' ? 'dark' : 'light' }); renderSheet(); return;
     case 'signout': closeSheet(); LS.set('accord.cache', null); await st.sb.auth.signOut(); return;
   }
 }));
@@ -732,8 +733,8 @@ function handleForm(f) {
         if (!g) { if (kind === 'onboard') return gateOnboard('Choose an option for “I am”.'); throw new Error('Choose an option for “I am”.'); }
         if (!(age >= 13 && age <= 110)) throw new Error('Enter an age between 13 and 110.');
         const patch = { name: (fd.name || '').trim(), gender: g, age, age_year: YEAR };
-        if (kind === 'profile') { patch.suggest = segv('suggest') || 'a'; patch.theme = segv('theme') || 'system'; await saveProfile(patch); closeSheet(); shell(); render(); return toast('Profile saved'); }
-        patch.suggest = g === 'female' ? 'f' : g === 'male' ? 'm' : 'a'; patch.theme = 'system';
+        if (kind === 'profile') { patch.suggest = segv('suggest') || 'a'; patch.theme = (st.prof && st.prof.theme) === 'light' ? 'light' : 'dark'; await saveProfile(patch); closeSheet(); shell(); render(); return toast('Profile saved'); }
+        patch.suggest = g === 'female' ? 'f' : g === 'male' ? 'm' : 'a'; patch.theme = 'dark';
         patch.city = fd.city; patch.lat = null; patch.lon = null;
         await saveProfile(patch); start();
         locateCity(fd.city).then(r => r && setCity(fd.city, r.latitude, r.longitude, true)).catch(() => {}); // in the background
