@@ -358,11 +358,11 @@ const strengthOf = p => CONC[concKey(p) || 'edp'].rank / 5;
 /* ---------- Where are you going? (occasion + AC/outdoors) ---------- */
 const OCC = {
   every: { label: 'Everyday', want: {}, avoid: {}, quiet: 0 },
-  office: { label: 'Office', want: { fresh: .35, citrus: .3, aromatic: .3, musk: .3, powdery: .2, green: .2, woody: .1 }, avoid: { oud: .4, gourmand: .3, smoky: .35, leather: .25, amber: .15 }, quiet: 1, cap: 3 },
-  wedding: { label: 'Wedding', want: { floral: .3, amber: .3, oud: .3, warmspice: .25, woody: .15, gourmand: .1 }, avoid: { citrus: .1 }, quiet: 0, bold: 1 },
-  date: { label: 'Date', want: { gourmand: .3, amber: .3, musk: .3, floral: .2, warmspice: .2, leather: .15 }, avoid: { green: .2, aromatic: .1 }, quiet: 0, bold: 1 },
-  temple: { label: 'Temple', want: { woody: .3, floral: .25, earthy: .2, musk: .2, smoky: .15 }, avoid: { gourmand: .3, leather: .35, fruity: .15 }, quiet: 1, cap: 3 },
-  gym: { label: 'Gym', want: { fresh: .45, citrus: .4, green: .25 }, avoid: { gourmand: .4, amber: .35, oud: .45, leather: .35, warmspice: .25 }, quiet: 2, cap: 2 }
+  office: { label: 'Office', for: 'the office', want: { fresh: .35, citrus: .3, aromatic: .3, musk: .3, powdery: .2, green: .2, woody: .1 }, avoid: { oud: .4, gourmand: .3, smoky: .35, leather: .25, amber: .15 }, quiet: 1, cap: 3 },
+  wedding: { label: 'Wedding', for: 'a wedding', want: { floral: .3, amber: .3, oud: .3, warmspice: .25, woody: .15, gourmand: .1 }, avoid: { citrus: .1 }, quiet: 0, bold: 1 },
+  date: { label: 'Date', for: 'a date', want: { gourmand: .3, amber: .3, musk: .3, floral: .2, warmspice: .2, leather: .15 }, avoid: { green: .2, aromatic: .1 }, quiet: 0, bold: 1 },
+  temple: { label: 'Temple', for: 'the temple', want: { woody: .3, floral: .25, earthy: .2, musk: .2, smoky: .15 }, avoid: { gourmand: .3, leather: .35, fruity: .15 }, quiet: 1, cap: 3 },
+  gym: { label: 'Gym', for: 'the gym', want: { fresh: .45, citrus: .4, green: .25 }, avoid: { gourmand: .4, amber: .35, oud: .45, leather: .35, warmspice: .25 }, quiet: 2, cap: 2 }
 };
 const OCC_ORDER = ['every', 'office', 'wedding', 'date', 'temple', 'gym'];
 st.occ = LS.get('accord.occ', 'every'); if (!OCC[st.occ]) st.occ = 'every';
@@ -412,10 +412,20 @@ function buyCheck(p) {
 }
 
 /* ---------- Trip packer ---------- */
+// Holiday regions people type that aren't towns: search their main town instead.
+const TRIP_ALIAS = { goa: 'Panaji', 'north goa': 'Mapusa', 'south goa': 'Margao', coorg: 'Madikeri', kodagu: 'Madikeri', ladakh: 'Leh', kashmir: 'Srinagar', andaman: 'Port Blair', andamans: 'Port Blair', kerala: 'Kochi', sikkim: 'Gangtok', meghalaya: 'Shillong', himachal: 'Shimla', rajasthan: 'Jaipur', uttarakhand: 'Dehradun', 'rann of kutch': 'Bhuj', kutch: 'Bhuj', wayanad: 'Kalpetta', munnar: 'Munnar', ooty: 'Ooty', kodaikanal: 'Kodaikanal' };
+async function tripSearch(q) {
+  const a = TRIP_ALIAS[norm(q)]; const title = q.trim().replace(/\b\w/g, c => c.toUpperCase());
+  const [inR, allR] = await Promise.all([geocode(a || q, 'IN').catch(() => []), a ? Promise.resolve([]) : geocode(q).catch(() => [])]);
+  const seen = new Set(); const out = [];
+  [...inR.map(r => a ? { ...r, name: title, admin1: r.name + ', ' + (r.admin1 || '') } : r), ...allR].forEach(r => { if (!seen.has(r.id)) { seen.add(r.id); out.push(r); } });
+  return out.slice(0, 6);
+}
 async function tripForecast(t) {
   const d0 = t.start, d1 = new Date(new Date(d0 + 'T00:00:00').getTime() + (t.days - 1) * 864e5).toISOString().slice(0, 10);
-  const u = `https://api.open-meteo.com/v1/forecast?latitude=${t.place.lat}&longitude=${t.place.lon}&daily=apparent_temperature_max,apparent_temperature_min,relative_humidity_2m_mean,precipitation_sum&timezone=auto&start_date=${d0}&end_date=${d1}`;
-  const j = await getJSON(u, 9000); const D = j.daily || {};
+  const base = `https://api.open-meteo.com/v1/forecast?latitude=${t.place.lat}&longitude=${t.place.lon}&timezone=auto&start_date=${d0}&end_date=${d1}&daily=apparent_temperature_max,apparent_temperature_min,precipitation_sum`;
+  let j; try { j = await getJSON(base + ',relative_humidity_2m_mean', 9000); } catch (e) { j = await getJSON(base, 9000); } // humidity is optional
+  const D = j.daily || {};
   const avg = a => { const v = (a || []).filter(x => x != null); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
   const day = avg(D.apparent_temperature_max), night = avg(D.apparent_temperature_min), hum = avg(D.relative_humidity_2m_mean);
   if (day == null) throw new Error('No forecast for those dates. Forecasts reach about two weeks ahead.');
@@ -553,7 +563,7 @@ function viewCollection() {
     const heat = !!(placeWx() && placeWx().feels >= 28);
     html += `<div class="sh"><h2>Wear today</h2><div class="seg mini" role="group" aria-label="Where you'll be"><button data-place="out" aria-pressed="${st.place !== 'ac'}">Outdoors</button><button data-place="ac" aria-pressed="${st.place === 'ac'}">In AC</button></div></div>
     <div class="chips occ" role="group" aria-label="Where are you going?">${OCC_ORDER.map(k => `<button data-occ="${k}" aria-pressed="${st.occ === k}">${OCC[k].label}</button>`).join('')}</div>
-    <div class="picks">${best.map(x => { const [w, c] = withWx(placeWx(), () => fitWord(x.p)); return `<button class="pick" data-item="${esc(x.it.id)}">${mount(x.p)}<b>${esc(x.p.name)}</b><span class="tag ${c}">${w}</span><small class="spr">${esc(sprayFor(x.p, heat))}</small></button>`; }).join('')}</div>
+    <div class="picks">${best.map((x, i) => { const O = OCC[st.occ]; const [w, c] = st.occ === 'every' ? withWx(placeWx(), () => fitWord(x.p)) : i === 0 && occFit(x.p) > -0.02 ? ['Best for ' + O.for, ''] : occFit(x.p) < -0.04 ? ['Skip for ' + O.for, 'no'] : ['Works for ' + O.for, 'ok']; return `<button class="pick" data-item="${esc(x.it.id)}">${mount(x.p)}<b>${esc(x.p.name)}</b><span class="tag ${c}">${w}</span><small class="spr">${esc(sprayFor(x.p, heat))}</small></button>`; }).join('')}</div>
     <button class="tripln" data-act="trip">Going somewhere? <b>Pack for a trip</b> →</button>`;
   }
   if (!C.length) return html + `<div class="empty"><h3>Start your collection</h3><p class="mute">Add the perfumes you own. Accord will tell you what to wear today and what layers well.</p>
@@ -698,7 +708,7 @@ function sheetPerfume(s) {
   <div class="acts">${it ? `<button class="btn" data-remove="${esc(it.id)}">Remove from collection</button>` : `<button class="btn a" data-add="${esc(s.ref)}">${I.plus} Add to collection</button>`}</div>`;
   const B = !it && P ? buyCheck(pk0(p, s)) : null;
   if (B) h += `<div class="buy"><p class="eyebrow">Should I buy it?</p><div class="bv"><span class="tag ${B.verdict[1]}">${B.verdict[0]}</span> ${esc(B.verdict[2])}</div>
-  <ul><li><span>Closest you own</span><b>${esc(B.top.x.p.name)} · ${Math.round(B.top.s * 100)}% alike</b></li><li><span>Best months in India</span><b>${esc(B.good.join(', '))}</b></li><li><span>Lasts about</span><b>${(L0 => L0.lo + '–' + L0.hi + ' hours')(lasting(pk0(p, s), rec))}</b></li></ul></div>`;
+  <ul><li><span>Closest you own</span><b>${B.top.s >= .3 ? esc(B.top.x.p.name) + ' · ' + Math.round(B.top.s * 100) + '% alike' : 'Nothing like it yet'}</b></li><li><span>Best months in India</span><b>${B.good.length === 4 ? 'All year' : esc(B.good.join(', '))}</b></li><li><span>Lasts about</span><b>${(L0 => L0.lo + '–' + L0.hi + ' hours')(lasting(pk0(p, s), rec))}</b></li></ul></div>`;
   if (!P) return h + (p.loading ? `<div class="blk"><div class="r" style="padding:0"><span class="spin"></span><span class="mute small">Loading notes…</span></div></div>` : `<p class="mute">No notes for this perfume yet.</p>`);
   const acc = (rec && rec.accords) || p.accords || P.dom.slice(0, 7).map(([k, x]) => ({ name: ACC[k][0], w: x / P.dom[0][1], c: ACC[k][1] }));
   h += `<div class="blk"><h3>Main accords</h3><div class="acc">${acc.map(a => `<div style="width:${Math.round(a.w * 100)}%;background:${a.c || ACC_COL(a.name)}">${esc(a.name)}</div>`).join('')}</div></div>`;
@@ -968,8 +978,8 @@ document.addEventListener('click', e => guard(async () => {
 document.addEventListener('input', e => {
   if (e.target.id === 'q') return onSearch(e.target.value);
   if (e.target.matches('[data-tripsearch]')) {
-    const s2 = st.sheet, q = e.target.value.trim(); s2.q = q; clearTimeout(st.tripT);
-    st.tripT = setTimeout(() => guard(async () => { if (q.length < 2) return; s2.busyQ = true; s2.res = await geocode(q); s2.busyQ = false; const r = $('#tripRes'); if (r && st.sheet === s2) r.innerHTML = tripRes(s2); }), 400);
+    const s2 = st.sheet, q = e.target.value.trim(); s2.q = q; s2.res = null; s2.busyQ = q.length > 1; { const r = $('#tripRes'); if (r) r.innerHTML = tripRes(s2); } clearTimeout(st.tripT);
+    st.tripT = setTimeout(() => guard(async () => { if (q.length < 2) return; s2.busyQ = true; s2.res = await tripSearch(q); s2.busyQ = false; const r = $('#tripRes'); if (r && st.sheet === s2) r.innerHTML = tripRes(s2); }), 400);
     return;
   }
   if (e.target.matches('[data-citysearch]')) {
