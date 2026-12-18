@@ -611,7 +611,7 @@ function viewCollection() {
     const F = st.favs.map(f => { const R = resolveRef(favRef(f)); return R && { f, p: R.p, own: !!R.it }; }).filter(Boolean);
     return html + `<div class="grid">${F.map(x => `<button class="card" data-open="${esc(favRef(x.f))}">${mount(x.p)}${favBadge(true)}<b>${esc(x.p.name || x.f.name)}</b><span>${esc(x.p.brand || x.f.brand || '')}${x.own ? '' : ' · not owned'}</span></button>`).join('')}</div>`;
   }
-  html += `<div class="grid"><button class="card addcard" data-act="add"><div class="mount">${I.plus}<span>Add a perfume</span></div></button>
+  html += `<div class="addrow"><button class="addpill" data-act="add">${I.plus} Add a perfume</button></div><div class="grid">
   ${C.map(x => `<button class="card" data-item="${esc(x.it.id)}">${mount(x.p)}${favBadge(isFav(favOfItem(x.it)))}<b>${esc(x.p.name)}</b><span>${esc(x.p.brand)}</span></button>`).join('')}</div>`;
   return html;
 }
