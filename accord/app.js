@@ -497,7 +497,7 @@ function sheetPerfume(s) {
   const { p, it } = R; const P = hasNotes(p) ? profile(p) : null;
   // A perfume from our list: fetch its OurScent record for note photos (shown per visit, not stored).
   let rec = p.osid ? OS_REC.get(p.osid) : null;
-  if (!p.osid && !String(p.id).startsWith('c:')) { const m = OS_MATCH.get(p.id); if (m) { rec = OS_REC.get(m.id); if (!rec) loadRec(m.id); } else if (!OS_MATCH.has(p.id)) osMatch(p).then(m2 => { if (m2) loadRec(m2.id); }); }
+  if (!p.osid && !String(p.id).startsWith('c:')) { const m = OS_MATCH.get(p.id); if (m) { rec = OS_REC.get(m.id); if (!rec) loadRec(m.id); } else if (!OS_MATCH.has(p.id)) osMatch(p).then(m2 => { if (m2) loadRec(m2.id); }).catch(() => {}); }
   const meta = rec && rec.noteMeta; const img = p.img || (rec && rec.img) || IMG.get(p.id);
   const pp = img ? { ...p, img } : p;
   let h = `<div style="display:flex;justify-content:flex-end;margin-bottom:-36px;position:relative;z-index:2"><button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>
