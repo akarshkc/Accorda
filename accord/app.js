@@ -17,6 +17,7 @@ const I = {
   layer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg>',
   pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
   camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.5h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.3" r="3.4"/></svg>',
+  photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m20.5 16-5-5-7.5 8"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
@@ -490,7 +491,7 @@ function closeSheet() { st.sheet = null; const r = $('#sheetRoot'); if (r) r.inn
 function renderSheet() {
   const r = $('#sheetRoot'); if (!r || !st.sheet) return;
   const s = st.sheet; const keepY = r.querySelector('.panel') ? r.querySelector('.panel').scrollTop : 0;
-  const body = s.kind === 'perfume' ? sheetPerfume(s) : s.kind === 'add' ? sheetAdd() : s.kind === 'manual' ? sheetManual() : s.kind === 'scan' ? sheetScan(s) : s.kind === 'profile' ? sheetProfile() : s.kind === 'city' ? sheetCity(s) : s.kind === 'pick' ? sheetPick(s) : s.kind === 'newpass' ? sheetNewPass() : s.kind === 'remove' ? sheetRemove(s) : '';
+  const body = s.kind === 'perfume' ? sheetPerfume(s) : s.kind === 'add' ? sheetAdd(s) : s.kind === 'scanpick' ? sheetScanPick() : s.kind === 'manual' ? sheetManual() : s.kind === 'scan' ? sheetScan(s) : s.kind === 'profile' ? sheetProfile() : s.kind === 'city' ? sheetCity(s) : s.kind === 'pick' ? sheetPick(s) : s.kind === 'newpass' ? sheetNewPass() : s.kind === 'remove' ? sheetRemove(s) : '';
   r.innerHTML = `<div class="sheet" data-backdrop><div class="panel" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;
   r.querySelector('.panel').scrollTop = keepY; watchImgs(r);
 }
@@ -546,11 +547,70 @@ function sheetPerfume(s) {
   } else if (!it) h += `<div class="blk"><p class="mute">Add perfumes to your collection to see how this one pairs with them.</p></div>`;
   return h;
 }
-function sheetAdd() {
-  return head('Add a perfume', 'Choose how you\'d like to add it.') + `<div class="menu">
-  <button data-act="add-search"><span class="ico">${I.search}</span><span>Search<small>Find any perfume by name or brand</small></span></button>
-  <button data-act="scan"><span class="ico">${I.camera}</span><span>Scan a bottle<small>Take or choose a photo; Accord reads the name</small></span></button>
-  <button data-act="manual"><span class="ico">${I.pen}</span><span>Add by hand<small>Type the name and its notes</small></span></button></div>`;
+function sheetAdd(s) {
+  const typing = (s.q || '').trim().length >= 2;
+  return head('Add a perfume', 'Type a perfume or a brand, then tap + to add it.') + `
+  <div class="search insheet">${I.search}<input id="aq" class="in" type="search" placeholder="Try “Chanel” or “Sauvage”" value="${esc(s.q || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search perfumes or brands"></div>
+  <div id="addRes">${addResultsHTML(s)}</div>
+  ${typing ? '' : `<div class="menu" style="margin-top:18px">
+  <button data-act="cam"><span class="ico">${I.camera}</span><span>Take a photo<small>Point the camera at the bottle or box</small></span></button>
+  <button data-act="pick"><span class="ico">${I.photo}</span><span>Choose from Photos<small>Use a picture you already have</small></span></button>
+  <button data-act="manual"><span class="ico">${I.pen}</span><span>Add by hand<small>Type the name and its notes</small></span></button></div>`}`;
+}
+// Results inside the Add sheet: a whole brand's list when the words name a brand, else matching perfumes.
+const BRAND_LIST = new Map(); // brand id -> { items, next }
+function addResultsHTML(s) {
+  const q = (s.q || '').trim(); if (q.length < 2) return '';
+  const rows = []; const seen = new Set();
+  const push = h => { const { p, ref } = hitP(h); if (seen.has(ref)) return; seen.add(ref); rows.push(rowFor(p, ref, [p.brand, p.conc, p.year].filter(Boolean).join(' · '))); };
+  let headHTML = '', more = '';
+  const B = s.brand && BRAND_LIST.get(s.brand.id);
+  if (B) {
+    headHTML = `<p class="eyebrow" style="margin:14px 2px 8px">All ${esc(s.brand.name)} perfumes</p>`;
+    B.items.forEach(push);
+    if (B.next) more = `<button class="btn full" data-act="brandmore" style="margin-top:10px">Show more ${esc(s.brand.name)}</button>`;
+  } else {
+    (OS_SEARCH.get(norm(expandQ(q))) || []).forEach(push);
+    localSearch(q).forEach(p => { const ref = 'db:' + p.id; if (!seen.has(ref)) { seen.add(ref); rows.push(rowFor(p, ref, [p.brand, p.conc, p.year].filter(Boolean).join(' · '))); } });
+  }
+  const busy = s.busy ? `<div class="r"><span class="spin"></span><span class="mute small">Searching perfumes worldwide…</span></div>` : '';
+  const none = !rows.length && !s.busy ? `<div class="r"><span class="mute small">No perfume found for “${esc(q)}”. Check the spelling, or add it by hand.</span></div>` : '';
+  return `${headHTML}<div class="rows">${rows.join('')}${busy}${none}<div class="r"><button class="txt" data-act="manual"><b>Can't find it?</b><span>Add it by hand with its notes</span></button></div></div>${more}`;
+}
+const BRAND_FIND = new Map();
+async function findBrand(q) {
+  const k = norm(q); if (BRAND_FIND.has(k)) return BRAND_FIND.get(k);
+  const j = await os('brands', { q }).catch(() => null);
+  const list = arrFrom(j).map(b => ({ id: b.id || b.brand_id, name: b.name || '' })).filter(b => b.id && b.name);
+  const hit = list.find(b => norm(b.name) === k) || (k.length >= 3 ? list.find(b => norm(b.name).startsWith(k)) : null) || null;
+  BRAND_FIND.set(k, hit); return hit;
+}
+async function loadBrand(b, more) {
+  const cur = BRAND_LIST.get(b.id); if (cur && !more) return cur;
+  const j = await os('brand', { id: b.id, ...(more && cur && cur.next ? { cursor: cur.next } : {}) });
+  const items = arrFrom(j).map(x => hitFrom({ ...x, brand: x.brand || { name: b.name } })).filter(h => h.id && h.name);
+  const next = j.next_cursor || j.cursor || j.next || (j.page && j.page.next_cursor) || null;
+  const v = { items: [...(more && cur ? cur.items : []), ...items], next }; BRAND_LIST.set(b.id, v); return v;
+}
+let aqT;
+function onAddSearch(v) {
+  const s = st.sheet; if (!s || s.kind !== 'add') return;
+  const wasTyping = (s.q || '').trim().length >= 2; s.q = v; const q = v.trim();
+  const nowTyping = q.length >= 2;
+  if (wasTyping !== nowTyping) { renderSheet(); const i = $('#aq'); if (i) { i.focus(); i.setSelectionRange(v.length, v.length); } }
+  s.brand = null; clearTimeout(aqT);
+  const paint = () => { const r = $('#addRes'); if (r && st.sheet === s) { r.innerHTML = addResultsHTML(s); watchImgs(r); } };
+  if (!nowTyping) return paint();
+  s.busy = !OS_SEARCH.has(norm(expandQ(q))); paint();
+  aqT = setTimeout(async () => {
+    const eq = expandQ(q);
+    const [, br] = await Promise.allSettled([osSearch(eq), findBrand(eq)]);
+    if (st.sheet !== s || s.q.trim() !== q) return;
+    const b = br.status === 'fulfilled' ? br.value : null;
+    if (b) { try { await loadBrand(b); s.brand = b; } catch (e) {} }
+    if (st.sheet !== s || s.q.trim() !== q) return;
+    s.busy = false; paint();
+  }, 400);
 }
 function sheetManual() {
   return head('Add by hand', 'Type the notes from the box or the brand\'s website.') + `<form data-form="manual">
@@ -560,6 +620,11 @@ function sheetManual() {
   <label class="f"><span>Heart (middle) notes</span><input class="in" name="heart" placeholder="Lavender, Geranium"></label>
   <label class="f"><span>Base notes</span><input class="in" name="base" placeholder="Vetiver, Amber"></label>
   <p class="note">Separate notes with commas.</p><button class="btn p full" type="submit">Add to collection</button></form>`;
+}
+function sheetScanPick() {
+  return head('Scan a bottle', 'Accord reads the label and finds the studio photo for you.') + `<div class="menu">
+  <button data-act="cam"><span class="ico">${I.camera}</span><span>Take a photo<small>Point the camera at the bottle or box</small></span></button>
+  <button data-act="pick"><span class="ico">${I.photo}</span><span>Choose from Photos<small>Use a picture you already have</small></span></button></div>`;
 }
 function sheetScan(s) {
   if (s.state === 'busy') return head('Reading the bottle…') + `<div class="r" style="padding:0"><span class="spin"></span><span class="mute">Matching it against perfumes worldwide.</span></div>`;
@@ -734,10 +799,12 @@ document.addEventListener('click', e => guard(async () => {
   if (d.cityres) { const r = st.sheet.res[+d.cityres]; closeSheet(); return setCity([r.name, r.admin1 || r.country].filter(Boolean).join(', '), r.latitude, r.longitude); }
   switch (d.act) {
     case 'close': return closeSheet();
-    case 'add': return openSheet({ kind: 'add' });
-    case 'add-search': closeSheet(); st.focusQ = true; return go('discover');
+    case 'add': case 'add-search': openSheet({ kind: 'add' }); { const i = $('#aq'); if (i) i.focus(); } return;
     case 'manual': return openSheet({ kind: 'manual' });
-    case 'scan': warmReader(); return $('#camFile').click();
+    case 'scan': warmReader(); return openSheet({ kind: 'scanpick' });
+    case 'cam': warmReader(); return $('#camFile').click();
+    case 'pick': warmReader(); return $('#picFile').click();
+    case 'brandmore': { const sh = st.sheet; if (!sh || !sh.brand) return; await loadBrand(sh.brand, true); const r = $('#addRes'); if (r) { r.innerHTML = addResultsHTML(sh); watchImgs(r); } return; }
     case 'profile': return openSheet({ kind: 'profile' });
     case 'city': return openSheet({ kind: 'city' });
     case 'gps': t.disabled = true; closeSheet(); return useGps();
@@ -748,13 +815,14 @@ document.addEventListener('click', e => guard(async () => {
 }));
 document.addEventListener('input', e => {
   if (e.target.id === 'q') return onSearch(e.target.value);
+  if (e.target.id === 'aq') return onAddSearch(e.target.value);
   if (e.target.matches('[data-citysearch]')) {
     const q = e.target.value.trim(); st.sheet.q = q; clearTimeout(st.cityT);
     st.cityT = setTimeout(() => guard(async () => { if (q.length < 2) return; st.sheet.busy = true; st.sheet.res = await geocode(q); st.sheet.busy = false; const res = $('#cityRes'); if (res && st.sheet) res.innerHTML = cityRes(st.sheet); }), 400);
   }
 });
 document.addEventListener('change', e => guard(async () => {
-  if (e.target.id === 'camFile') { const f = e.target.files[0]; e.target.value = ''; if (f) await scanFile(f); }
+  if (e.target.id === 'camFile' || e.target.id === 'picFile') { const f = e.target.files[0]; e.target.value = ''; if (f) await scanFile(f); }
   if (e.target.matches('[data-cityselect]') && e.target.value) { const v = e.target.value; closeSheet(); await saveProfile({ city: v }); shell(); render(); const r = await locateCity(v); if (!r) throw new Error('Couldn\'t find the weather for ' + v.split(',')[0] + '.'); await setCity(v, r.latitude, r.longitude); }
 }));
 document.addEventListener('submit', e => { e.preventDefault(); handleForm(e.target); });

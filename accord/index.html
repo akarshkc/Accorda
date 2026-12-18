@@ -58,6 +58,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:.005em;margin:0
 .tabs button svg{width:20px;height:20px}
 .tabs button[aria-current=page]{background:var(--ink);color:var(--bg)}
 main{padding-bottom:calc(110px + var(--safeB))}
+.search.insheet{margin:4px 0 4px}
 .credit{text-align:center;font-size:13px;letter-spacing:.04em;color:var(--mute);margin:44px 0 6px;padding-top:22px;border-top:1px solid var(--line)}
 .credit b{font-family:var(--serif);font-size:15px;font-weight:600;color:var(--ink2);letter-spacing:.02em}
 section.view{padding-top:8px;animation:fade .35s ease}
@@ -284,6 +285,7 @@ select.in{appearance:none;-webkit-appearance:none;background-image:linear-gradie
 <body>
 <div id="app"><div class="boot"><div class="spin"></div></div></div>
 <input id="camFile" type="file" accept="image/*" capture="environment" hidden>
+<input id="picFile" type="file" accept="image/*" hidden>
 <script src="config.js"></script>
 <script src="engine.js"></script>
 <script src="osid.js"></script>

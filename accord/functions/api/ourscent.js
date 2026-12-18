@@ -36,7 +36,16 @@ export async function onRequest({ request, env }) {
   if (action === 'search') {
     const q = (url.searchParams.get('q') || '').trim();
     if (q.length < 2 || q.length > 120) return json({ error: 'invalid_query' }, 400);
-    endpoint = `/perfumes/search?q=${encodeURIComponent(q)}&lang=en`;
+    endpoint = `/perfumes/search?q=${encodeURIComponent(q)}&limit=20&lang=en`;
+  } else if (action === 'brands') {
+    const q = (url.searchParams.get('q') || '').trim();
+    if (q.length < 2 || q.length > 80) return json({ error: 'invalid_query' }, 400);
+    endpoint = `/brands?q=${encodeURIComponent(q)}&limit=6`;
+  } else if (action === 'brand') {
+    // every perfume of one brand, a page at a time
+    if (!idOk) return json({ error: 'invalid_id' }, 400);
+    const cur = (url.searchParams.get('cursor') || '').slice(0, 300);
+    endpoint = `/brands/${encodeURIComponent(id)}/perfumes?limit=50&lang=en${cur ? '&cursor=' + encodeURIComponent(cur) : ''}`;
   } else if (action === 'perfume') {
     if (!idOk) return json({ error: 'invalid_id' }, 400);
     endpoint = `/perfumes/${encodeURIComponent(id)}?lang=en`;
