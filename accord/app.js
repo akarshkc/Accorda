@@ -349,11 +349,121 @@ function lasting(p, rec) {
   const lo = Math.max(1, Math.round(h * .8)), hi = Math.max(lo + 1, Math.round(h * 1.2));
   const ps = C.rank / 5 * .6 + heavy * .4;
   const proj = ps < .35 ? 'Stays close to the skin' : ps < .6 ? 'Moderate: noticed at arm’s length' : 'Strong: fills a room for the first hour';
-  const sprays = k === 'oil' ? (heat ? '1–2 dabs' : '2–3 dabs') : C.rank <= 1 ? (heat ? '3–4 sprays' : '4–6 sprays') : C.rank === 2 ? (heat ? '2–3 sprays' : '3–4 sprays') : C.rank === 3 ? (heat ? '1–2 sprays' : '2–3 sprays') : (heat ? '1 spray' : '1–2 sprays');
+  const occ = st.occ, place = st.place; st.occ = 'every'; st.place = 'out'; const sprays = sprayFor(p, heat); st.occ = occ; st.place = place;
   const topMin = Math.round(15 + 15 * (1 - heavy)), heartEnd = Math.max(1.5, Math.round(h * .45 * 2) / 2);
   return { key: k, known: !!known, C, lo, hi, hours: h, proj, sprays, why, topMin, heartEnd };
 }
 const strengthOf = p => CONC[concKey(p) || 'edp'].rank / 5;
+
+/* ---------- Where are you going? (occasion + AC/outdoors) ---------- */
+const OCC = {
+  every: { label: 'Everyday', want: {}, avoid: {}, quiet: 0 },
+  office: { label: 'Office', want: { fresh: .35, citrus: .3, aromatic: .3, musk: .3, powdery: .2, green: .2, woody: .1 }, avoid: { oud: .4, gourmand: .3, smoky: .35, leather: .25, amber: .15 }, quiet: 1, cap: 3 },
+  wedding: { label: 'Wedding', want: { floral: .3, amber: .3, oud: .3, warmspice: .25, woody: .15, gourmand: .1 }, avoid: { citrus: .1 }, quiet: 0, bold: 1 },
+  date: { label: 'Date', want: { gourmand: .3, amber: .3, musk: .3, floral: .2, warmspice: .2, leather: .15 }, avoid: { green: .2, aromatic: .1 }, quiet: 0, bold: 1 },
+  temple: { label: 'Temple', want: { woody: .3, floral: .25, earthy: .2, musk: .2, smoky: .15 }, avoid: { gourmand: .3, leather: .35, fruity: .15 }, quiet: 1, cap: 3 },
+  gym: { label: 'Gym', want: { fresh: .45, citrus: .4, green: .25 }, avoid: { gourmand: .4, amber: .35, oud: .45, leather: .35, warmspice: .25 }, quiet: 2, cap: 2 }
+};
+const OCC_ORDER = ['every', 'office', 'wedding', 'date', 'temple', 'gym'];
+st.occ = LS.get('accord.occ', 'every'); if (!OCC[st.occ]) st.occ = 'every';
+st.place = LS.get('accord.place', 'out');
+// In an air-conditioned room the weather outside matters little, and a strong scent carries further.
+const withWx = (wx, fn) => { const o = st.wx; st.wx = wx; try { return fn(); } finally { st.wx = o; } };
+const placeWx = () => st.place === 'ac' && st.wx ? { ...st.wx, feels: 23, temp: 23, hum: 50 } : st.wx;
+function occFit(p) {
+  const O = OCC[st.occ]; if (st.occ === 'every') return 0;
+  const P = profile(p); let f = 0;
+  Object.entries(O.want).forEach(([k, w]) => f += (P.v[k] || 0) * w);
+  Object.entries(O.avoid).forEach(([k, w]) => f -= (P.v[k] || 0) * w);
+  const r = CONC[concKey(p) || 'edp'].rank;
+  if (O.cap != null && r > O.cap) f -= .08 * (r - O.cap);
+  if (O.quiet) f -= .12 * O.quiet * Math.max(0, P.heavy - .55);
+  if (O.bold) f += .1 * Math.max(0, P.heavy - .4);
+  return f * 1.6;
+}
+function sprayFor(p, heat) {
+  const k = concKey(p) || 'edp'; const r = CONC[k].rank;
+  let lvl = r <= 1 ? 0 : r === 2 ? 1 : r === 3 ? 2 : 3;
+  lvl += (heat ? 1 : 0) + (st.occ !== 'every' ? OCC[st.occ].quiet : 0) + (st.place === 'ac' ? 1 : 0) - (OCC[st.occ].bold && !heat ? 1 : 0);
+  lvl = Math.max(0, Math.min(4, lvl));
+  return k === 'oil' ? ['3–4 dabs', '2–3 dabs', '1–2 dabs', '1 dab', '1 light dab'][lvl] : ['4–6 sprays', '3–4 sprays', '2–3 sprays', '1–2 sprays', '1 spray'][lvl];
+}
+function wearToday(ready) {
+  return withWx(placeWx(), () => ready.map(x => ({ ...x, f: fitNow(x.p) + occFit(x.p) })).sort((a, b) => b.f - a.f));
+}
+
+/* ---------- Should I buy this? ---------- */
+const IN_MONTHS = [['Dec–Feb', [0, .2, .5, 1]], ['Mar–May', [.4, 1, 0, 0]], ['Jun–Sep', [.8, .6, .3, 0]], ['Oct–Nov', [.4, .2, 1, .3]]];
+function buyCheck(p) {
+  const mine = col().filter(x => hasNotes(x.p)); if (!mine.length || !hasNotes(p)) return null;
+  const P = profile(p);
+  const sims = mine.map(x => ({ x, s: cos(P.v, profile(x.p).v) })).sort((a, b) => b.s - a.s); const top = sims[0];
+  const cover = {}; mine.forEach(x => Object.entries(profile(x.p).v).forEach(([a, v]) => cover[a] = Math.max(cover[a] || 0, v)));
+  const gaps = P.dom.slice(0, 3).filter(([a, v]) => v > .12 && (cover[a] || 0) < .08).map(([a]) => ACC[a][0].toLowerCase());
+  // Indian seasons scored from the perfume's season profile; humid monsoon is hard on heavy, sweet scents
+  const sc = IN_MONTHS.map(([lab, w], i) => { let v = w.reduce((s, x, j) => s + x * P.seas[j], 0) / w.reduce((s, x) => s + x, 0); if (i === 2) v -= .25 * Math.max(0, P.heavy - .5) + .2 * (P.v.gourmand || 0); return [lab, v]; });
+  const mx = Math.max(...sc.map(x => x[1]), .01); const good = sc.filter(x => x[1] >= mx * .72).map(x => x[0]);
+  const near = top.s > .86, close = top.s > .7;
+  const verdict = near ? ['Skip', 'no', `Very close to ${top.x.p.name}, which you own.`]
+    : gaps.length ? ['Good buy', '', `It adds ${list(gaps)} to your collection.`]
+    : close ? ['Think twice', 'ok', `Quite like ${top.x.p.name}, which you own.`]
+    : ['Nice to have', '', 'Different from what you own, though it doesn’t fill a gap.'];
+  return { verdict, top, good };
+}
+
+/* ---------- Trip packer ---------- */
+async function tripForecast(t) {
+  const d0 = t.start, d1 = new Date(new Date(d0 + 'T00:00:00').getTime() + (t.days - 1) * 864e5).toISOString().slice(0, 10);
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${t.place.lat}&longitude=${t.place.lon}&daily=apparent_temperature_max,apparent_temperature_min,relative_humidity_2m_mean,precipitation_sum&timezone=auto&start_date=${d0}&end_date=${d1}`;
+  const j = await getJSON(u, 9000); const D = j.daily || {};
+  const avg = a => { const v = (a || []).filter(x => x != null); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+  const day = avg(D.apparent_temperature_max), night = avg(D.apparent_temperature_min), hum = avg(D.relative_humidity_2m_mean);
+  if (day == null) throw new Error('No forecast for those dates. Forecasts reach about two weeks ahead.');
+  const rain = (D.precipitation_sum || []).filter(x => x > 2).length;
+  return { day: Math.round(day), night: Math.round(night), hum: Math.round(hum || 60), rain, n: (D.time || []).length };
+}
+function tripPlan(fc) {
+  const ready = col().filter(x => hasNotes(x.p)); if (ready.length < 2) return null;
+  const occ = st.occ, place = st.place; st.occ = 'every'; st.place = 'out';
+  try {
+    const score = (wx) => withWx(wx, () => ready.map(x => ({ x, f: fitNow(x.p) })).sort((a, b) => b.f - a.f));
+    const dayWx = { feels: fc.day, temp: fc.day, hum: fc.hum, day: true }, nightWx = { feels: fc.night, temp: fc.night, hum: fc.hum, day: false };
+    const D = score(dayWx), N = score(nightWx);
+    const picks = []; const take = (arr, role, wx) => { const c = arr.find(a => !picks.some(p => p.x.it.id === a.x.it.id)); if (c) picks.push({ ...c, role, spray: withWx(wx, () => sprayFor(c.x.p, wx.feels >= 28)), wx }); };
+    take(D, 'For the days', dayWx); take(N, 'For the evenings', nightWx);
+    if (fc.n >= 3) { const both = ready.map(x => ({ x, f: withWx(dayWx, () => fitNow(x.p)) + withWx(nightWx, () => fitNow(x.p)) })).sort((a, b) => b.f - a.f); take(both, 'Works any time', dayWx); }
+    return picks.map(c => { const P = profile(c.x.p); return { ...c, why: P.dom.slice(0, 2).map(([a]) => ACC[a][0].toLowerCase()).join(' and ') }; });
+  } finally { st.occ = occ; st.place = place; }
+}
+const ymd = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+function sheetTrip(s) {
+  const today = new Date(), max = new Date(today.getTime() + 15 * 864e5);
+  let h = head('Pack for a trip', 'Accord checks the forecast there and picks from your collection.');
+  h += `<label class="f"><span>Where to?</span><input class="in" data-tripsearch placeholder="Any city, e.g. Goa or Shimla" value="${esc(s.q || '')}" autocomplete="off"></label><div id="tripRes">${tripRes(s)}</div>`;
+  if (s.place) {
+    h += `<div class="row2"><label class="f"><span>From</span><input class="in" type="date" data-tripdate min="${ymd(today)}" max="${ymd(max)}" value="${esc(s.start)}"></label>
+    <label class="f"><span>Days</span><select class="in" data-tripdays>${Array.from({ length: 14 }, (_, i) => i + 1).map(n => `<option ${n === s.days ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+    <p class="note">Forecasts reach about two weeks ahead.</p>`;
+    if (s.busy) h += `<div class="r" style="padding:0"><span class="spin"></span><span class="mute">Checking the weather in ${esc(s.place.name)}…</span></div>`;
+    else if (s.err) h += `<p class="mute">${esc(s.err)}</p>`;
+    else if (s.fc && s.plan) {
+      const fc = s.fc;
+      h += `<div class="tripsum"><b>${esc(s.place.name)}</b><span>Days around ${fc.day}°, evenings ${fc.night}°${fc.hum > 70 ? ', humid' : ''}${fc.rain ? `, rain on ${fc.rain} of ${fc.n} days` : ''}.</span></div>
+      <p class="eyebrow" style="margin:16px 2px 8px">Pack these</p>
+      ${s.plan.map(c => `<button class="sugrow" data-item="${esc(c.x.it.id)}">${mount(c.x.p)}<div class="txt"><span class="mood">${esc(c.role)}</span><b>${esc(c.x.p.name)}</b><span>${esc(c.why[0].toUpperCase() + c.why.slice(1))} · ${esc(c.spray)}</span></div></button>`).join('')}`;
+    }
+  }
+  return h;
+}
+const tripRes = s => s.place ? `<button class="pairrow" data-act="tripchange"><div class="txt"><b>${esc(s.place.name)}</b><span>${esc(s.place.sub)} · Change</span></div></button>`
+  : (s.res || []).map((r, i) => `<button class="pairrow" data-tripplace="${i}"><div class="txt"><b>${esc(r.name)}</b><span>${esc([r.admin1, r.country].filter(Boolean).join(', '))}</span></div></button>`).join('') + (s.busyQ ? '<span class="spin"></span>' : (s.q && s.q.length > 1 && s.res && !s.res.length ? '<p class="mute small">No place found.</p>' : ''));
+async function runTrip() {
+  const s = st.sheet; if (!s || s.kind !== 'trip' || !s.place) return;
+  s.busy = true; s.err = ''; renderSheet();
+  try { s.fc = await tripForecast(s); s.plan = tripPlan(s.fc); if (!s.plan) s.err = 'Add at least two perfumes to your collection first.'; }
+  catch (e) { s.err = e.message && /forecast/i.test(e.message) ? e.message : 'Couldn’t get the forecast right now. Try again in a moment.'; }
+  if (st.sheet === s) { s.busy = false; renderSheet(); }
+}
 
 /* ---------- what suits this person ---------- */
 function audOk(p) { const s = (st.prof && st.prof.suggest) || 'a'; return s === 'a' || p.aud === 'u' || p.aud === s; }
@@ -439,9 +549,12 @@ function viewCollection() {
   else if (st.prof && st.prof.lat == null) html += `<button class="wx" data-act="city" style="width:100%;text-align:left"><div class="d"><b>${st.prof.city ? 'Getting the weather for ' + esc(st.prof.city.split(',')[0]) + '…' : 'Add your city'}</b><span>${st.prof.city ? 'If this doesn\'t update, tap to choose your city again.' : 'Accord picks what to wear from the live weather where you are.'}</span></div></button>`;
   const ready = C.filter(x => hasNotes(x.p));
   if (ready.length >= 2) {
-    const best = ready.map(x => ({ ...x, f: fitNow(x.p) })).sort((a, b) => b.f - a.f).slice(0, Math.min(4, ready.length));
-    html += `<div class="sh"><h2>Wear today</h2><span class="mute">${st.wx ? 'for the weather now' : 'for the season'}</span></div>
-    <div class="picks">${best.map(x => { const [w, c] = fitWord(x.p); return `<button class="pick" data-item="${esc(x.it.id)}">${mount(x.p)}<b>${esc(x.p.name)}</b><span class="tag ${c}">${w}</span></button>`; }).join('')}</div>`;
+    const best = wearToday(ready).slice(0, Math.min(4, ready.length));
+    const heat = !!(placeWx() && placeWx().feels >= 28);
+    html += `<div class="sh"><h2>Wear today</h2><div class="seg mini" role="group" aria-label="Where you'll be"><button data-place="out" aria-pressed="${st.place !== 'ac'}">Outdoors</button><button data-place="ac" aria-pressed="${st.place === 'ac'}">In AC</button></div></div>
+    <div class="chips occ" role="group" aria-label="Where are you going?">${OCC_ORDER.map(k => `<button data-occ="${k}" aria-pressed="${st.occ === k}">${OCC[k].label}</button>`).join('')}</div>
+    <div class="picks">${best.map(x => { const [w, c] = withWx(placeWx(), () => fitWord(x.p)); return `<button class="pick" data-item="${esc(x.it.id)}">${mount(x.p)}<b>${esc(x.p.name)}</b><span class="tag ${c}">${w}</span><small class="spr">${esc(sprayFor(x.p, heat))}</small></button>`; }).join('')}</div>
+    <button class="tripln" data-act="trip">Going somewhere? <b>Pack for a trip</b> →</button>`;
   }
   if (!C.length) return html + `<div class="empty"><h3>Start your collection</h3><p class="mute">Add the perfumes you own. Accord will tell you what to wear today and what layers well.</p>
    <div class="stack"><button class="btn p full" data-act="add-search">${I.search} Find your perfumes</button></div><p class="mute small" style="margin-top:12px">Search by name or brand, scan a bottle, or add one by hand.</p></div>`;
@@ -553,7 +666,7 @@ function closeSheet() { st.sheet = null; const r = $('#sheetRoot'); if (r) r.inn
 function renderSheet() {
   const r = $('#sheetRoot'); if (!r || !st.sheet) return;
   const s = st.sheet; const keepY = r.querySelector('.panel') ? r.querySelector('.panel').scrollTop : 0;
-  const body = s.kind === 'perfume' ? sheetPerfume(s) : s.kind === 'scanpick' ? sheetScanPick() : s.kind === 'manual' ? sheetManual() : s.kind === 'scan' ? sheetScan(s) : s.kind === 'profile' ? sheetProfile() : s.kind === 'city' ? sheetCity(s) : s.kind === 'pick' ? sheetPick(s) : s.kind === 'newpass' ? sheetNewPass() : s.kind === 'remove' ? sheetRemove(s) : '';
+  const body = s.kind === 'perfume' ? sheetPerfume(s) : s.kind === 'scanpick' ? sheetScanPick() : s.kind === 'trip' ? sheetTrip(s) : s.kind === 'manual' ? sheetManual() : s.kind === 'scan' ? sheetScan(s) : s.kind === 'profile' ? sheetProfile() : s.kind === 'city' ? sheetCity(s) : s.kind === 'pick' ? sheetPick(s) : s.kind === 'newpass' ? sheetNewPass() : s.kind === 'remove' ? sheetRemove(s) : '';
   r.innerHTML = `<div class="sheet" data-backdrop><div class="panel" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;
   r.querySelector('.panel').scrollTop = keepY; watchImgs(r);
 }
@@ -569,6 +682,7 @@ function resolveRef(ref) {
   }
   return null;
 }
+const pk0 = (p, s) => s.conc ? { ...p, conc: CONC[s.conc].label } : p;
 const CREDITS = new Set(); // photo credits seen this visit, listed in the profile
 const ACC_COL = name => { const s = String(name).toLowerCase(); const hit = RULES.find(r => r[1].test(s)); const key = hit ? hit[0] : Object.keys(ACC).find(k => ACC[k][0].toLowerCase().includes(s.split(' ')[0])); return key ? ACC[key][1] : 'var(--accent)'; };
 function sheetPerfume(s) {
@@ -582,6 +696,9 @@ function sheetPerfume(s) {
   let h = `<div style="display:flex;justify-content:flex-end;margin-bottom:-36px;position:relative;z-index:2"><button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>
   <div class="hero">${mount(pp)}</div><div class="ptitle"><div><p class="eyebrow">${esc(p.brand)}</p><h2>${esc(p.name)}</h2><p>${esc([p.conc, p.year, AUDN[p.aud] || ''].filter(Boolean).join(' · '))}</p></div>${(() => { const on = isFav(favKey(s.ref)); return `<button class="heart${on ? ' on' : ''}" data-fav="${esc(s.ref)}" aria-pressed="${on}" aria-label="${on ? 'Remove from favourites' : 'Add to favourites'}">${I.heart}</button>`; })()}</div>
   <div class="acts">${it ? `<button class="btn" data-remove="${esc(it.id)}">Remove from collection</button>` : `<button class="btn a" data-add="${esc(s.ref)}">${I.plus} Add to collection</button>`}</div>`;
+  const B = !it && P ? buyCheck(pk0(p, s)) : null;
+  if (B) h += `<div class="buy"><p class="eyebrow">Should I buy it?</p><div class="bv"><span class="tag ${B.verdict[1]}">${B.verdict[0]}</span> ${esc(B.verdict[2])}</div>
+  <ul><li><span>Closest you own</span><b>${esc(B.top.x.p.name)} · ${Math.round(B.top.s * 100)}% alike</b></li><li><span>Best months in India</span><b>${esc(B.good.join(', '))}</b></li><li><span>Lasts about</span><b>${(L0 => L0.lo + '–' + L0.hi + ' hours')(lasting(pk0(p, s), rec))}</b></li></ul></div>`;
   if (!P) return h + (p.loading ? `<div class="blk"><div class="r" style="padding:0"><span class="spin"></span><span class="mute small">Loading notes…</span></div></div>` : `<p class="mute">No notes for this perfume yet.</p>`);
   const acc = (rec && rec.accords) || p.accords || P.dom.slice(0, 7).map(([k, x]) => ({ name: ACC[k][0], w: x / P.dom[0][1], c: ACC[k][1] }));
   h += `<div class="blk"><h3>Main accords</h3><div class="acc">${acc.map(a => `<div style="width:${Math.round(a.w * 100)}%;background:${a.c || ACC_COL(a.name)}">${esc(a.name)}</div>`).join('')}</div></div>`;
@@ -817,6 +934,9 @@ document.addEventListener('click', e => guard(async () => {
   if (d.item) return openSheet({ kind: 'perfume', ref: 'item:' + d.item });
   if (d.open) return openSheet({ kind: 'perfume', ref: d.open });
   if (d.add) { t.disabled = true; await addRef(d.add); return; }
+  if (d.occ) { st.occ = d.occ; LS.set('accord.occ', st.occ); return render(); }
+  if (d.place) { st.place = d.place; LS.set('accord.place', st.place); return render(); }
+  if (d.tripplace) { const s2 = st.sheet, r = s2.res[+d.tripplace]; s2.place = { name: r.name, sub: [r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude }; return runTrip(); }
   if (d.conc && st.sheet && st.sheet.kind === 'perfume') { const R = resolveRef(st.sheet.ref); if (R && R.it) return setItemConc(R.it.id, d.conc); st.sheet.conc = d.conc; return renderSheet(); }
   if (d.remove) { const it = st.items.find(x => x.id === d.remove); return openSheet({ kind: 'remove', id: d.remove, name: it ? it.name : 'this perfume', back: st.sheet }); }
   if (d.confirmremove) { closeSheet(); return removeItem(d.confirmremove); }
@@ -832,6 +952,8 @@ document.addEventListener('click', e => guard(async () => {
     case 'add': case 'add-search': closeSheet(); st.focusQ = true; return go('discover');
     case 'manual': return openSheet({ kind: 'manual' });
     case 'scan': warmReader(); return openSheet({ kind: 'scanpick' });
+    case 'trip': return openSheet({ kind: 'trip', q: '', days: 3, start: ymd(new Date()) });
+    case 'tripchange': st.sheet.place = null; st.sheet.plan = null; st.sheet.fc = null; return renderSheet();
     case 'cam': warmReader(); return $('#camFile').click();
     case 'pick': warmReader(); return $('#picFile').click();
     case 'brandmore': { const b = BRAND_FIND.get(norm(expandQ(st.q))); if (!b) return; await loadBrand(b, true); return renderResults(); }
@@ -845,12 +967,19 @@ document.addEventListener('click', e => guard(async () => {
 }));
 document.addEventListener('input', e => {
   if (e.target.id === 'q') return onSearch(e.target.value);
+  if (e.target.matches('[data-tripsearch]')) {
+    const s2 = st.sheet, q = e.target.value.trim(); s2.q = q; clearTimeout(st.tripT);
+    st.tripT = setTimeout(() => guard(async () => { if (q.length < 2) return; s2.busyQ = true; s2.res = await geocode(q); s2.busyQ = false; const r = $('#tripRes'); if (r && st.sheet === s2) r.innerHTML = tripRes(s2); }), 400);
+    return;
+  }
   if (e.target.matches('[data-citysearch]')) {
     const q = e.target.value.trim(); st.sheet.q = q; clearTimeout(st.cityT);
     st.cityT = setTimeout(() => guard(async () => { if (q.length < 2) return; st.sheet.busy = true; st.sheet.res = await geocode(q); st.sheet.busy = false; const res = $('#cityRes'); if (res && st.sheet) res.innerHTML = cityRes(st.sheet); }), 400);
   }
 });
 document.addEventListener('change', e => guard(async () => {
+  if (e.target.matches('[data-tripdate]') && st.sheet) { st.sheet.start = e.target.value || ymd(new Date()); return runTrip(); }
+  if (e.target.matches('[data-tripdays]') && st.sheet) { st.sheet.days = +e.target.value; return runTrip(); }
   if (e.target.id === 'camFile' || e.target.id === 'picFile') { const f = e.target.files[0]; e.target.value = ''; if (f) await scanFile(f); }
   if (e.target.matches('[data-cityselect]') && e.target.value) { const v = e.target.value; closeSheet(); await saveProfile({ city: v }); shell(); render(); const r = await locateCity(v); if (!r) throw new Error('Couldn\'t find the weather for ' + v.split(',')[0] + '.'); await setCity(v, r.latitude, r.longitude); }
 }));
