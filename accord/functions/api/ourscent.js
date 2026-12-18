@@ -17,6 +17,22 @@ export async function onRequest({ request, env }) {
   const idOk = /^[\p{L}\p{N}._-]{2,180}$/u.test(id);
   let endpoint, init = { headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' } };
 
+  if (action === 'match') {
+    // Several searches in one call (used to look up IDs for the built-in perfume list).
+    const qs = url.searchParams.getAll('q').map(q => q.trim()).filter(q => q.length >= 2 && q.length <= 120).slice(0, 12);
+    if (!qs.length) return json({ error: 'invalid_query' }, 400);
+    const one = async q => {
+      for (let t = 0; t < 3; t++) {
+        const r = await fetch(`${API}/perfumes/search?q=${encodeURIComponent(q)}&lang=en`, { headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' } }).catch(() => null);
+        if (r && r.ok) { const j = await r.json().catch(() => ({})); return { q, items: (j.items || []).slice(0, 5).map(x => ({ id: x.id, name: x.name, brand: x.brand && x.brand.name })) }; }
+        await new Promise(z => setTimeout(z, 1200 * (t + 1)));
+      }
+      return { q, error: true };
+    };
+    const out = [];
+    for (let i = 0; i < qs.length; i += 4) out.push(...await Promise.all(qs.slice(i, i + 4).map(one)));
+    return json({ results: out });
+  }
   if (action === 'search') {
     const q = (url.searchParams.get('q') || '').trim();
     if (q.length < 2 || q.length > 120) return json({ error: 'invalid_query' }, 400);
