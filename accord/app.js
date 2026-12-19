@@ -535,8 +535,12 @@ function gapsFor() {
   if (!GAP_BAR) GAP_BAR = Object.fromEntries(K.map(([key, , , f]) => { const v = known.map(f).sort((a, b) => a - b); return [key, v[Math.floor(.7 * (v.length - 1))]]; }));
   return K.filter(([key, , , f]) => key.startsWith('n:') ? Math.max(...S.map(f)) < .08 : Math.max(...S.map(f)) < GAP_BAR[key]).map(([key, label, sub, f]) => ({ key, label, sub, f }));
 }
+// Perfumes that really have it (strong on that note, or above most perfumes for that weather or occasion), for whom you're shopping first.
 function gapPicks(g, n) {
-  return DB.filter(q => verified(q) && audOk(q) && !owned({ pid: q.id, src: 'db', name: q.name, brand: q.brand })).map(q => ({ q, k: g.f(q) })).sort((a, b) => b.k - a.k).slice(0, n).map(x => x.q);
+  const bar = g.key.startsWith('n:') ? .1 : (GAP_BAR[g.key] ?? -Infinity);
+  const R = DB.filter(q => verified(q) && !owned({ pid: q.id, src: 'db', name: q.name, brand: q.brand })).map(q => ({ q, k: g.f(q) })).filter(x => x.k >= bar).sort((a, b) => b.k - a.k);
+  const mine = R.filter(x => audOk(x.q));
+  return (mine.length >= 3 ? mine : [...mine, ...R.filter(x => !audOk(x.q))]).slice(0, n).map(x => x.q);
 }
 function gapsHTML() {
   const G = gapsFor(); if (!G.length) return '';
@@ -549,7 +553,8 @@ function gapsHTML() {
 function sheetGap(s) {
   const g = gapsFor().find(x => x.key === s.key) || GAP_KINDS().map(([key, label, sub, f]) => ({ key, label, sub, f })).find(x => x.key === s.key);
   if (!g) return head('Suggestions');
-  const P = gapPicks(g, 8);
+  gapsFor(); const P = gapPicks(g, 8);
+  if (!P.length) return head(esc(g.label), 'You don’t own anything like this yet.') + `<p class="mute">Search Discover for ${esc(g.label.toLowerCase())} perfumes to find one.</p>`;
   return head(esc(g.label), 'You don’t own anything like this yet. A few to try:') + `<div class="rows">${P.map(p => rowFor(p, 'db:' + p.id, [p.brand, profile(p).dom.slice(0, 2).map(([k]) => ACC[k][0]).join(' · ')].filter(Boolean).join(' · '))).join('')}</div>`;
 }
 function picksForMe(n) {
