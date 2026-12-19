@@ -570,7 +570,7 @@ function sheetGap(s) {
   if (!g) return head('Suggestions');
   gapsFor(); const G = gapPicks(g), P = [...G.mine, ...G.more];
   if (!P.length) return head(esc(g.label), 'You don’t own anything like this yet.') + `<p class="mute">Search Discover for ${esc(g.label.toLowerCase())} perfumes to find one.</p>`;
-  return head(esc(g.label), 'You don’t own anything like this yet. Best picks for your collection first.') + `<div class="rows">${[...gapOrder(G.mine), ...gapOrder(G.more)].map(({ q, why }) => rowFor(q, 'db:' + q.id, q.brand + ' · ' + why)).join('')}</div>`;
+  return head(esc(g.label), 'Best picks for your collection first. Tap the heart to save one to your Favourites.') + `<div class="rows">${[...gapOrder(G.mine), ...gapOrder(G.more)].map(({ q, why }) => rowFor(q, 'db:' + q.id, q.brand + ' · ' + why, true)).join('')}</div>`;
 }
 function picksForMe(n) {
   const S = col().map(x => x.p).filter(hasNotes);
@@ -673,7 +673,7 @@ function viewCollection() {
   if (st.colView === 'fav') {
     if (!nf) return html + `<div class="empty"><h3>No favourites yet</h3><p class="mute">Open any perfume and tap the heart. It turns red and the perfume appears here, whether you own it or not.</p></div>`;
     const F = st.favs.map(f => { const R = resolveRef(favRef(f)); return R && { f, p: R.p, own: !!R.it }; }).filter(Boolean);
-    return html + `<div class="grid">${F.map(x => `<button class="card" data-open="${esc(favRef(x.f))}">${mount(x.p)}${favBadge(true)}<b>${esc(x.p.name || x.f.name)}</b><span>${esc(x.p.brand || x.f.brand || '')}${x.own ? '' : ' · not owned'}</span></button>`).join('')}</div>`;
+    return html + `<div class="grid">${F.map(x => `<button class="card" data-open="${esc(favRef(x.f))}">${mount(x.p)}${favBadge(true)}<b>${esc(x.p.name || x.f.name)}</b><span>${esc(x.p.brand || x.f.brand || '')}${x.own ? '' : ' · Not owned yet'}</span></button>`).join('')}</div>`;
   }
   html += `<div class="addrow"><button class="addpill" data-act="add">${I.plus} Add a perfume</button></div><div class="grid">
   ${C.map(x => `<button class="card" data-item="${esc(x.it.id)}">${mount(x.p)}${favBadge(isFav(favOfItem(x.it)))}<b>${esc(x.p.name)}</b><span>${esc(x.p.brand)}</span></button>`).join('')}</div>`;
@@ -687,9 +687,12 @@ function viewDiscover() {
    <button class="scan" data-act="scan" aria-label="Scan a bottle">${I.camera}</button></div>
   <div id="results">${resultsHTML()}</div>`;
 }
-function rowFor(p, ref, sub) {
+// wish: the button saves to Favourites (perfumes to buy) instead of adding to the collection
+function rowFor(p, ref, sub, wish) {
   const own = owned(p.osid ? { pid: p.osid, src: 'os', name: p.name, brand: p.brand } : { pid: p.id, src: 'db', name: p.name, brand: p.brand });
-  return `<div class="r">${mount(p)}<button class="txt" data-open="${esc(ref)}"><b>${esc(p.name)}</b><span>${esc(sub)}</span></button>${own ? '<span class="owned">Owned</span>' : `<button class="iconbtn" data-add="${esc(ref)}" aria-label="Add ${esc(p.name)}">${I.plus}</button>`}</div>`;
+  const on = wish && isFav(favKey(ref));
+  const btn = own ? '<span class="owned">Owned</span>' : wish ? `<button class="heart mini${on ? ' on' : ''}" data-fav="${esc(ref)}" aria-pressed="${on}" aria-label="${on ? 'Remove ' + esc(p.name) + ' from favourites' : 'Save ' + esc(p.name) + ' to favourites'}">${I.heart}</button>` : `<button class="iconbtn" data-add="${esc(ref)}" aria-label="Add ${esc(p.name)}">${I.plus}</button>`;
+  return `<div class="r">${mount(p)}<button class="txt" data-open="${esc(ref)}"><b>${esc(p.name)}</b><span>${esc(sub)}</span></button>${btn}</div>`;
 }
 const HITS = new Map();
 function hitP(h) { const d = exactDB(h); if (d) { if (h.img && !IMG.get(d.id)) IMG.set(d.id, h.img); return { p: d, ref: 'db:' + d.id }; } const p = OS_REC.get(h.id) || { id: 'os:' + h.id, osid: h.id, src: 'os', name: h.name, brand: h.brand, conc: h.conc, year: h.year, img: h.img, top: [], heart: [], base: [], aud: 'u' }; HITS.set(h.id, h); return { p, ref: 'os:' + h.id }; }

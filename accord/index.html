@@ -220,8 +220,8 @@ select.in{appearance:none;-webkit-appearance:none;background-image:linear-gradie
 @media(min-width:760px){.sheet{align-items:center}.sheet>.panel{border-radius:26px;max-height:88vh}}
 @keyframes up{from{transform:translateY(40px);opacity:.4}}
 .sheet.mid{align-items:center;padding:24px}
-.sheet.mid>.panel{max-width:360px;border-radius:26px;padding:30px 26px 18px;animation:pop .25s cubic-bezier(.2,.8,.2,1)}
-@keyframes pop{from{transform:scale(.94);opacity:0}}
+.sheet.mid>.panel{max-width:360px;border-radius:26px;padding:30px 26px 18px;animation:popin .25s cubic-bezier(.2,.8,.2,1)}
+@keyframes popin{from{transform:scale(.94);opacity:0}}
 .busycard{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
 .busycard .spin{width:30px;height:30px;border-width:3px;margin-bottom:6px}
 .busycard h2{margin:0}
@@ -244,6 +244,7 @@ html,body,.sheet>.panel{scrollbar-width:none}
 .heart:active{transform:scale(.9)}
 .heart.on{color:#E8233A;border-color:color-mix(in srgb,#E8233A 35%,var(--line));background:color-mix(in srgb,#E8233A 10%,var(--surface))}
 .heart.on svg{fill:#E8233A;animation:pop .35s ease}
+.r .heart.mini{width:46px;height:46px;margin-top:0}.r .heart.mini svg{width:21px;height:21px}
 @keyframes pop{40%{transform:scale(1.3)}}
 .card{position:relative}
 .favdot{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;color:#E8233A;box-shadow:0 1px 4px rgba(0,0,0,.12)}
