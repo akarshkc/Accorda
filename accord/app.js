@@ -539,8 +539,9 @@ function gapsFor() {
 function gapPicks(g) {
   const bar = g.key.startsWith('n:') ? .1 : (GAP_BAR[g.key] ?? -Infinity);
   const R = DB.filter(q => verified(q) && !owned({ pid: q.id, src: 'db', name: q.name, brand: q.brand })).map(q => ({ q, k: g.f(q) })).filter(x => x.k >= bar).sort((a, b) => b.k - a.k);
-  const mine = R.filter(x => audOk(x.q));
-  return (mine.length >= 3 ? mine : [...mine, ...R.filter(x => !audOk(x.q))]).map(x => x.q);
+  const fits = x => audOk(x.q) || (x.q.aud || 'u') === 'u'; // the chosen audience, plus unisex
+  const mine = R.filter(fits);
+  return { mine: mine.map(x => x.q), more: mine.length >= 3 ? [] : R.filter(x => !fits(x)).map(x => x.q) };
 }
 // Order for buying: first the ones that layer best with what you own, then the ones that are lovely worn alone, then the rest of the family.
 function gapOrder(P) {
@@ -567,9 +568,9 @@ function gapsHTML() {
 function sheetGap(s) {
   const g = gapsFor().find(x => x.key === s.key) || GAP_KINDS().map(([key, label, sub, f]) => ({ key, label, sub, f })).find(x => x.key === s.key);
   if (!g) return head('Suggestions');
-  gapsFor(); const P = gapPicks(g);
+  gapsFor(); const G = gapPicks(g), P = [...G.mine, ...G.more];
   if (!P.length) return head(esc(g.label), 'You don’t own anything like this yet.') + `<p class="mute">Search Discover for ${esc(g.label.toLowerCase())} perfumes to find one.</p>`;
-  return head(esc(g.label), 'You don’t own anything like this yet. Best picks for your collection first.') + `<div class="rows">${gapOrder(P).map(({ q, why }) => rowFor(q, 'db:' + q.id, q.brand + ' · ' + why)).join('')}</div>`;
+  return head(esc(g.label), 'You don’t own anything like this yet. Best picks for your collection first.') + `<div class="rows">${[...gapOrder(G.mine), ...gapOrder(G.more)].map(({ q, why }) => rowFor(q, 'db:' + q.id, q.brand + ' · ' + why)).join('')}</div>`;
 }
 function picksForMe(n) {
   const S = col().map(x => x.p).filter(hasNotes);
