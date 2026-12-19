@@ -776,7 +776,8 @@ function renderSheet() {
   const r = $('#sheetRoot'); if (!r || !st.sheet) return;
   const s = st.sheet; const keepY = r.querySelector('.panel') ? r.querySelector('.panel').scrollTop : 0;
   const body = s.kind === 'perfume' ? sheetPerfume(s) : s.kind === 'scanpick' ? sheetScanPick() : s.kind === 'trip' ? sheetTrip(s) : s.kind === 'manual' ? sheetManual() : s.kind === 'scan' ? sheetScan(s) : s.kind === 'profile' ? sheetProfile() : s.kind === 'city' ? sheetCity(s) : s.kind === 'pick' ? sheetPick(s) : s.kind === 'newpass' ? sheetNewPass() : s.kind === 'remove' ? sheetRemove(s) : s.kind === 'hours' ? sheetHours(s) : '';
-  r.innerHTML = `<div class="sheet" data-backdrop><div class="panel" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;
+  const mid = s.kind === 'scan' && s.state === 'busy'; // a short wait is shown in the middle of the screen, where people are looking
+  r.innerHTML = `<div class="sheet${mid ? ' mid' : ''}" data-backdrop><div class="panel" role="dialog" aria-modal="true">${mid ? '' : '<div class="grab"></div>'}${body}</div></div>`;
   r.querySelector('.panel').scrollTop = keepY; watchImgs(r);
 }
 const head = (t, sub) => `<div class="sheethead"><div><h2>${t}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>`;
@@ -895,7 +896,7 @@ function sheetScanPick() {
   <button data-act="pick"><span class="ico">${I.photo}</span><span>Choose from Photos<small>Pick one or several pictures</small></span></button></div>`;
 }
 function sheetScan(s) {
-  if (s.state === 'busy') return head(s.n > 1 ? `Adding ${s.n} perfumes…` : 'Adding your perfume…') + `<div class="r" style="padding:0"><span class="spin"></span><span class="mute">${s.n > 1 ? `${s.done} of ${s.n} ready. ` : ''}This takes a few seconds.</span></div>`;
+  if (s.state === 'busy') return `<div class="busycard"><span class="spin"></span><h2>${s.n > 1 ? `Adding ${s.n} perfumes…` : 'Adding your perfume…'}</h2><p class="mute">${s.n > 1 ? `${s.done} of ${s.n} ready. ` : ''}This takes a few seconds.</p><button class="linkbtn" data-act="close">Cancel</button></div>`;
   if (s.state === 'err') return head('Couldn\'t add from that photo') + `<p class="mute">${esc(s.msg || 'Try again with the label facing the camera in good light.')}</p><div class="acts"><button class="btn p" data-act="scan">${I.camera} Try again</button><button class="btn" data-act="add-search">Search instead</button></div>`;
   const F = s.found || [];
   const isOwned = h => { const { p } = hitP(h); return !!owned(p.osid ? { pid: p.osid, src: 'os', name: p.name, brand: p.brand } : { pid: p.id, src: 'db', name: p.name, brand: p.brand }); };
@@ -1240,7 +1241,7 @@ document.addEventListener('click', e => guard(async () => {
     case 'trip': return openSheet({ kind: 'trip', q: '', days: 3, start: ymd(new Date()) });
     case 'tripchange': st.sheet.place = null; st.sheet.plan = null; st.sheet.fc = null; return renderSheet();
     case 'cam': warmReader(); return $('#camFile').click();
-    case 'pick': warmReader(); return $('#picFile').click();
+    case 'pick': warmReader(); if (sessionStorage.getItem('demoPick')) { const b = await (await fetch('/demo/sauvage.jpg')).blob(); return scanFiles([new File([b], 'IMG_2041.jpg', { type: 'image/jpeg' })]); } return $('#picFile').click(); // TEMP: demo recording
     case 'addfound': {
       t.disabled = true; const s2 = st.sheet; let n = 0;
       for (const f of s2.found) if (f.pick >= 0) { const before = st.items.length; await addFound(f); if (st.items.length > before) n++; }
@@ -1354,3 +1355,5 @@ async function start() {
   if (!PREVIEW && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 
+
+if (location.hash === '#demo-pick') sessionStorage.setItem('demoPick', '1'); // TEMP: demo recording
