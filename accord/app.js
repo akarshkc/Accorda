@@ -288,7 +288,7 @@ const curSeason = () => { const m = new Date().getMonth(); return m >= 2 && m <=
 async function loadWeather(force) {
   const p = st.prof; if (!p || p.lat == null) { if (PREVIEW && p) sampleWeather(); return; }
   const c = LS.get('accord.wx', null);
-  if (!force && c && c.lat === p.lat && c.lon === p.lon && Date.now() - c.at < 30 * 60e3) { st.wx = c; return; }
+  if (!force && c && c.lat === p.lat && c.lon === p.lon && Date.now() - c.at < 30 * 60e3) { st.wx = c; render(); if (st.sheet) renderSheet(); return; } // weather saved a moment ago: show it straight away
   try {
     const u = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code&timezone=auto`;
     const j = await getJSON(u); const x = j.current;
