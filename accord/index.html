@@ -244,6 +244,18 @@ html,body,.sheet>.panel{scrollbar-width:none}
 .heart:active{transform:scale(.9)}
 .heart.on{color:#E8233A;border-color:color-mix(in srgb,#E8233A 35%,var(--line));background:color-mix(in srgb,#E8233A 10%,var(--surface))}
 .heart.on svg{fill:#E8233A;animation:pop .35s ease}
+.pacts{display:flex;flex-direction:column;gap:10px;flex:none}
+.bagbtn{flex:none;width:56px;height:56px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--mute);display:grid;place-items:center;margin-top:4px;transition:transform .15s,background .2s,color .2s,border-color .2s}
+.pacts .bagbtn{margin-top:0}
+.bagbtn svg{width:25px;height:25px}
+.bagbtn:active{transform:scale(.9)}
+.bagbtn.on{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+.bagbtn.on .bagbody{fill:currentColor;fill-opacity:.28}
+.bagbtn.on svg{animation:pop .35s ease}
+.bagbtn.mini{width:46px;height:46px;margin-top:0}.bagbtn.mini svg{width:21px;height:21px}
+.viewseg .bagicon svg{width:17px;height:17px;display:block}
+.viewseg button[aria-pressed=true] .bagicon .bagbody{fill:currentColor;fill-opacity:.25}
+.viewseg button{padding-left:6px;padding-right:6px;font-size:15px;gap:6px}
 .r .heart.mini{width:46px;height:46px;margin-top:0}.r .heart.mini svg{width:21px;height:21px}
 @keyframes pop{40%{transform:scale(1.3)}}
 .card{position:relative}

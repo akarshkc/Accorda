@@ -11,6 +11,7 @@ async function getJSON(u, ms = 8000) { const c = new AbortController(); const t 
 
 /* ---------- icons ---------- */
 const I = {
+  bag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="bagbody" d="M5.2 8.5h13.6l-1 11.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5"/></svg>',
   heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-7.5-10.3A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.6c0 5.7-7.5 10.3-7.5 10.3z"/></svg>',
   bottle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="8" width="12" height="13" rx="3"/><path d="M10 8V5.5h4V8M9 3h6v2.5H9z"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>',
@@ -37,7 +38,7 @@ const DAY_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const NIGHT_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/></svg>';
 
 /* ---------- state ---------- */
-const st = { sb: null, user: null, prof: null, items: [], favs: [], colView: 'all', tab: 'collection', q: '', fam: 'all', layer: [null, null], wx: null, sheet: null, booting: true };
+const st = { sb: null, user: null, prof: null, items: [], favs: [], wish: [], colView: 'all', tab: 'collection', q: '', fam: 'all', layer: [null, null], wx: null, sheet: null, booting: true };
 
 /* ---------- small helpers ---------- */
 let toastT;
@@ -77,16 +78,17 @@ async function initBackend() {
 async function loadData() {
   if (st.sb) {
     if (!st.user) { st.prof = null; st.items = []; return; }
-    const [p, c, fv] = await Promise.all([
+    const [p, c, fv, ws] = await Promise.all([
       st.sb.from('profiles').select('*').eq('id', st.user.id).maybeSingle(),
       st.sb.from('collection').select('*').order('added_at', { ascending: false }),
-      st.sb.from('favorites').select('*').order('added_at', { ascending: false })
+      st.sb.from('favorites').select('*').order('added_at', { ascending: false }),
+      st.sb.from('wishlist').select('*').order('added_at', { ascending: false })
     ]);
     if (p.error) throw p.error; if (c.error) throw c.error;
-    st.prof = p.data; st.items = c.data || []; st.favs = (!fv.error && fv.data) || [];
+    st.prof = p.data; st.items = c.data || []; st.favs = (!fv.error && fv.data) || []; st.wish = (!ws.error && ws.data) || [];
     cacheNow();
   } else {
-    st.prof = LS.get('accord.profile', null); st.items = LS.get('accord.items', []); st.favs = LS.get('accord.favs', []);
+    st.prof = LS.get('accord.profile', null); st.items = LS.get('accord.items', []); st.favs = LS.get('accord.favs', []); st.wish = LS.get('accord.wish', []);
   }
 }
 async function saveProfile(patch) {
@@ -97,7 +99,7 @@ async function saveProfile(patch) {
   } else LS.set('accord.profile', p);
   st.prof = p; LS.set('accord.theme', p.theme || 'dark'); applyTheme(); cacheNow();
 }
-function cacheNow() { if (st.sb && st.user) LS.set('accord.cache', { uid: st.user.id, prof: st.prof, items: st.items, favs: st.favs }); }
+function cacheNow() { if (st.sb && st.user) LS.set('accord.cache', { uid: st.user.id, prof: st.prof, items: st.items, favs: st.favs, wish: st.wish }); }
 function owned(x) {
   const k = norm((x.name || '') + ' ' + (x.brand || ''));
   return st.items.find(it => (x.pid && it.pid === x.pid && it.src === x.src) || norm(it.name + ' ' + (it.brand || '')) === k) || null;
@@ -112,6 +114,8 @@ async function addItem(x) {
     row.id = 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); row.added_at = new Date().toISOString();
     st.items.unshift(row); LS.set('accord.items', st.items);
   }
+  const w = st.wish.find(f => (x.pid && f.pid === x.pid && f.src === x.src) || norm(f.name + ' ' + (f.brand || '')) === norm(x.name + ' ' + (x.brand || '')));
+  if (w) await toggleWish(favRef(w), true).catch(() => {}); // bought it: off the wishlist
   cacheNow(); toast(x.name + ' added to your collection'); render(); if (st.sheet) renderSheet();
 }
 /* ---------- favourites (owned or not) ---------- */
@@ -140,6 +144,25 @@ async function toggleFav(ref) {
   toast(on ? 'Removed from favourites' : 'Added to favourites');
   renderSheet(); render();
 }
+/* ---------- wishlist: perfumes you want to buy ---------- */
+const isWish = k => !!(k && st.wish.find(f => f.src === k.src && f.pid === k.pid));
+async function toggleWish(ref, quiet) {
+  const k = favKey(ref); if (!k) return;
+  const on = st.wish.find(f => f.src === k.src && f.pid === k.pid);
+  if (on) {
+    st.wish = st.wish.filter(f => f !== on);
+    if (st.sb) { const { error } = await st.sb.from('wishlist').delete().eq('id', on.id); if (error) { st.wish.unshift(on); throw error; } }
+  } else {
+    const row = { ...k };
+    if (st.sb) { const { data, error } = await st.sb.from('wishlist').insert(row).select().single(); if (error) throw error; st.wish.unshift(data); }
+    else { row.id = 'w' + Date.now().toString(36); row.added_at = new Date().toISOString(); st.wish.unshift(row); }
+  }
+  if (!st.sb) LS.set('accord.wish', st.wish); cacheNow();
+  if (quiet) return;
+  toast(on ? 'Removed from your wishlist' : 'Saved to your wishlist');
+  renderSheet(); render();
+}
+const wishBtn = (ref, name, cls = '') => { const on = isWish(favKey(ref)); return `<button class="bagbtn${cls}${on ? ' on' : ''}" data-wish="${esc(ref)}" aria-pressed="${on}" aria-label="${on ? 'Remove ' + esc(name) + ' from your wishlist' : 'Save ' + esc(name) + ' to your wishlist'}">${I.bag}</button>`; };
 const favBadge = on => on ? `<span class="favdot" aria-label="Favourite">${I.heart}</span>` : '';
 
 async function removeItem(id) {
@@ -570,7 +593,7 @@ function sheetGap(s) {
   if (!g) return head('Suggestions');
   gapsFor(); const G = gapPicks(g), P = [...G.mine, ...G.more];
   if (!P.length) return head(esc(g.label), 'You don’t own anything like this yet.') + `<p class="mute">Search Discover for ${esc(g.label.toLowerCase())} perfumes to find one.</p>`;
-  return head(esc(g.label), 'Best picks for your collection first. Tap the heart to save one to your Favourites.') + `<div class="rows">${[...gapOrder(G.mine), ...gapOrder(G.more)].map(({ q, why }) => rowFor(q, 'db:' + q.id, q.brand + ' · ' + why, true)).join('')}</div>`;
+  return head(esc(g.label), 'Best picks for your collection first. Tap the bag to save one to your wishlist.') + `<div class="rows">${[...gapOrder(G.mine), ...gapOrder(G.more)].map(({ q, why }) => rowFor(q, 'db:' + q.id, q.brand + ' · ' + why, true)).join('')}</div>`;
 }
 function picksForMe(n) {
   const S = col().map(x => x.p).filter(hasNotes);
@@ -669,7 +692,12 @@ function viewCollection() {
   if (!C.length) return html + `<div class="empty"><h3>Start your collection</h3><p class="mute">Add the perfumes you own. Accord will tell you what to wear today and what layers well.</p>
    <div class="stack"><button class="btn p full" data-act="add-search">${I.search} Find your perfumes</button></div><p class="mute small" style="margin-top:12px">Search by name or brand, scan a bottle, or add one by hand.</p></div>`;
   const nf = st.favs.length;
-  html += `<div class="seg viewseg" role="tablist"><button data-colview="all" aria-pressed="${st.colView !== 'fav'}">All perfumes <span class="cnt">${C.length}</span></button><button data-colview="fav" aria-pressed="${st.colView === 'fav'}"><span class="hearticon">${I.heart}</span> Favourites <span class="cnt">${nf}</span></button></div>`;
+  html += `<div class="seg viewseg" role="tablist"><button data-colview="all" aria-pressed="${st.colView === 'all'}">All perfumes <span class="cnt">${C.length}</span></button><button data-colview="fav" aria-pressed="${st.colView === 'fav'}"><span class="hearticon">${I.heart}</span> Favourites <span class="cnt">${nf}</span></button><button data-colview="wish" aria-pressed="${st.colView === 'wish'}"><span class="bagicon">${I.bag}</span> Wishlist <span class="cnt">${st.wish.length}</span></button></div>`;
+  if (st.colView === 'wish') {
+    if (!st.wish.length) return html + `<div class="empty"><h3>Your wishlist is empty</h3><p class="mute">Perfumes you'd like to buy live here. Tap the bag on any perfume you don't own yet to save it.</p></div>`;
+    const W = st.wish.map(f => { const R = resolveRef(favRef(f)); return R && { f, p: R.p }; }).filter(Boolean);
+    return html + `<div class="grid">${W.map(x => `<button class="card" data-open="${esc(favRef(x.f))}">${mount(x.p)}<b>${esc(x.p.name || x.f.name)}</b><span>${esc(x.p.brand || x.f.brand || '')}</span></button>`).join('')}</div>`;
+  }
   if (st.colView === 'fav') {
     if (!nf) return html + `<div class="empty"><h3>No favourites yet</h3><p class="mute">Open any perfume and tap the heart. It turns red and the perfume appears here, whether you own it or not.</p></div>`;
     const F = st.favs.map(f => { const R = resolveRef(favRef(f)); return R && { f, p: R.p, own: !!R.it }; }).filter(Boolean);
@@ -687,11 +715,10 @@ function viewDiscover() {
    <button class="scan" data-act="scan" aria-label="Scan a bottle">${I.camera}</button></div>
   <div id="results">${resultsHTML()}</div>`;
 }
-// wish: the button saves to Favourites (perfumes to buy) instead of adding to the collection
+// wish: the button saves the perfume to your wishlist instead of adding it to the collection
 function rowFor(p, ref, sub, wish) {
   const own = owned(p.osid ? { pid: p.osid, src: 'os', name: p.name, brand: p.brand } : { pid: p.id, src: 'db', name: p.name, brand: p.brand });
-  const on = wish && isFav(favKey(ref));
-  const btn = own ? '<span class="owned">Owned</span>' : wish ? `<button class="heart mini${on ? ' on' : ''}" data-fav="${esc(ref)}" aria-pressed="${on}" aria-label="${on ? 'Remove ' + esc(p.name) + ' from favourites' : 'Save ' + esc(p.name) + ' to favourites'}">${I.heart}</button>` : `<button class="iconbtn" data-add="${esc(ref)}" aria-label="Add ${esc(p.name)}">${I.plus}</button>`;
+  const btn = own ? '<span class="owned">Owned</span>' : wish ? wishBtn(ref, p.name, ' mini') : `<button class="iconbtn" data-add="${esc(ref)}" aria-label="Add ${esc(p.name)}">${I.plus}</button>`;
   return `<div class="r">${mount(p)}<button class="txt" data-open="${esc(ref)}"><b>${esc(p.name)}</b><span>${esc(sub)}</span></button>${btn}</div>`;
 }
 const HITS = new Map();
@@ -881,7 +908,7 @@ function sheetPerfume(s) {
   const meta = rec && rec.noteMeta; const img = p.img || (rec && rec.img) || IMG.get(p.id);
   const pp = img ? { ...p, img } : p;
   let h = `<div style="display:flex;justify-content:flex-end;margin-bottom:-36px;position:relative;z-index:2"><button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>
-  <div class="hero">${mount(pp)}</div><div class="ptitle"><div><p class="eyebrow">${esc(p.brand)}</p><h2>${esc(p.name)}</h2><p>${esc([p.conc, p.year, AUDN[p.aud] || ''].filter(Boolean).join(' · '))}</p>${priceLine(p, s, it)}</div>${(() => { const on = isFav(favKey(s.ref)); return `<button class="heart${on ? ' on' : ''}" data-fav="${esc(s.ref)}" aria-pressed="${on}" aria-label="${on ? 'Remove from favourites' : 'Add to favourites'}">${I.heart}</button>`; })()}</div>
+  <div class="hero">${mount(pp)}</div><div class="ptitle"><div><p class="eyebrow">${esc(p.brand)}</p><h2>${esc(p.name)}</h2><p>${esc([p.conc, p.year, AUDN[p.aud] || ''].filter(Boolean).join(' · '))}</p>${priceLine(p, s, it)}</div><div class="pacts">${(() => { const on = isFav(favKey(s.ref)); return `<button class="heart${on ? ' on' : ''}" data-fav="${esc(s.ref)}" aria-pressed="${on}" aria-label="${on ? 'Remove from favourites' : 'Add to favourites'}">${I.heart}</button>`; })()}${it ? '' : wishBtn(s.ref, p.name)}</div></div>
   <div class="acts">${it ? `<button class="btn" data-remove="${esc(it.id)}">Remove from collection</button>` : `<button class="btn a" data-add="${esc(s.ref)}">${I.plus} Add to collection</button>`}</div>`;
   const B = !it && P ? buyCheck(pk0(p, s)) : null;
   if (B) h += `<div class="buy"><p class="eyebrow">Should I buy it?</p><div class="bv"><span class="tag ${B.verdict[1]}">${B.verdict[0]}</span> ${esc(B.verdict[2])}</div>
@@ -1311,6 +1338,7 @@ document.addEventListener('click', e => guard(async () => {
   if (d.fam) { st.fam = d.fam; return renderResults(); }
   if (d.aud) { await saveProfile({ suggest: d.aud }); return renderResults(); }
   if (d.fav) { t.classList.toggle('on'); return toggleFav(d.fav); }
+  if (d.wish) { t.classList.toggle('on'); return toggleWish(d.wish); }
   if (d.colview) { st.colView = d.colview; return render(); }
   if (d.slot) return openSheet({ kind: 'pick', slot: +d.slot });
   if (d.pickref) { const i = d.pickref.indexOf('|'); st.layer[+d.pickref.slice(0, i)] = { ref: d.pickref.slice(i + 1) }; closeSheet(); return render(); }
@@ -1437,7 +1465,7 @@ async function start() {
   // Open instantly from the copy saved on this device, then refresh in the background.
   const cached = CFG.supabaseUrl ? LS.get('accord.cache', null) : null;
   if (cached && cached.prof && cached.prof.age && cached.prof.gender) {
-    st.prof = cached.prof; st.items = cached.items || []; st.favs = cached.favs || []; applyTheme();
+    st.prof = cached.prof; st.items = cached.items || []; st.favs = cached.favs || []; st.wish = cached.wish || []; applyTheme();
     const t = location.hash.slice(1); if (TABS.some(x => x[0] === t)) st.tab = t;
     shell(); render(); loadWeather();
   }

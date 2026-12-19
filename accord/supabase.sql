@@ -49,3 +49,19 @@ drop policy if exists "own favorites" on public.favorites;
 create policy "own favorites" on public.favorites
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create unique index if not exists favorites_one_each on public.favorites (user_id, src, pid);
+
+-- Wishlist: perfumes the person wants to buy (same shape as favorites)
+create table if not exists public.wishlist (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  pid text not null,
+  src text not null check (src in ('db','os','custom')),
+  name text,
+  brand text,
+  added_at timestamptz default now()
+);
+alter table public.wishlist enable row level security;
+drop policy if exists "own wishlist" on public.wishlist;
+create policy "own wishlist" on public.wishlist
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create unique index if not exists wishlist_one_each on public.wishlist (user_id, src, pid);
