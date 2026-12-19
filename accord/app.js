@@ -1115,7 +1115,10 @@ async function matchBottle(b) {
   const lists = await Promise.all(qs.slice(0, 2).map(q => osSearch(q).catch(() => [])));
   let hits = lists.flat(); if (!hits.length) hits = await osSearch(b.name).catch(() => []);
   const seen = new Set(); hits = hits.filter(h => !seen.has(h.id) && seen.add(h.id));
-  const ranked = hits.map(h => ({ ...h, via: 'label', ls: score(h) })).sort((x, y) => y.ls - x.ls).slice(0, 4);
+  // The perfume database sometimes lists the same perfume twice (same house, name and strength): show it once.
+  const same = h => norm(h.brand) + '|' + osCore(h.name) + '|' + (concKey({ conc: h.conc, name: h.name }) || '');
+  const once1 = new Set();
+  const ranked = hits.map(h => ({ ...h, via: 'label', ls: score(h) })).sort((x, y) => y.ls - x.ls || !!y.img - !!x.img).filter(h => !once1.has(same(h)) && once1.add(same(h))).slice(0, 4);
   // Sure only when the name matches clearly and, if the label shows a strength, the match is that same strength.
   const topK = ranked[0] && concKey({ conc: ranked[0].conc, name: ranked[0].name });
   const topBrand = ranked[0] && norm(ranked[0].brand), LB = norm(b.brand);
