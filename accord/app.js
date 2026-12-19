@@ -519,7 +519,7 @@ function ageFit(p) {
 }
 // What the collection doesn't cover yet: kinds of notes, weather and occasions (not single perfumes).
 // A gap is a kind the best perfume you own scores below most of the perfumes we know (70th percentile).
-const GAP_FAM = [['citrus', 'Citrus'], ['fresh', 'Fresh & marine'], ['green', 'Green'], ['aromatic', 'Herbal'], ['fruity', 'Fruity'], ['floral', 'Floral'], ['powdery', 'Powdery'], ['musk', 'Clean musk'], ['woody', 'Woody'], ['warmspice', 'Warm spicy'], ['gourmand', 'Sweet'], ['amber', 'Amber'], ['leather', 'Leather'], ['oud', 'Oud'], ['smoky', 'Smoky']];
+const GAP_FAM = [['citrus', 'Citrus', 'Lemon, bergamot, orange'], ['fresh', 'Fresh & marine', 'Sea air, clean and cool'], ['green', 'Green', 'Leaves, cut grass, fig'], ['aromatic', 'Herbal', 'Lavender, sage, mint'], ['fruity', 'Fruity', 'Berries, pear, peach'], ['floral', 'Floral', 'Rose, jasmine, lily'], ['powdery', 'Powdery', 'Iris, violet, soft'], ['musk', 'Clean musk', 'Skin-like, laundry-soft'], ['woody', 'Woody', 'Cedar, sandalwood'], ['warmspice', 'Warm spicy', 'Cinnamon, cardamom, clove'], ['gourmand', 'Sweet', 'Vanilla, caramel, tonka'], ['amber', 'Amber', 'Resins, warm and glowing'], ['leather', 'Leather', 'Suede, smooth or smoky'], ['oud', 'Oud', 'Deep, rich agarwood'], ['smoky', 'Smoky', 'Incense, birch tar']];
 function occFor(p, o) { const k = st.occ; st.occ = o; try { return occFit(p); } finally { st.occ = k; } }
 const GAP_KINDS = () => [
   ['w:hot', 'Hot days', 'For heat and humidity', p => profile(p).seas[1]],
@@ -527,7 +527,7 @@ const GAP_KINDS = () => [
   ['w:day', 'Daytime', 'Light, easy to wear', p => profile(p).day],
   ['w:night', 'Evenings', 'Deeper, for nights out', p => 1 - profile(p).day],
   ...OCC_ORDER.filter(o => o !== 'every').map(o => ['o:' + o, OCC[o].label, 'For ' + OCC[o].for, p => occFor(p, o)]),
-  ...GAP_FAM.map(([k, l]) => ['n:' + k, l, l + ' notes', p => profile(p).v[k] || 0])];
+  ...GAP_FAM.map(([k, l, d]) => ['n:' + k, l, d, p => profile(p).v[k] || 0])];
 let GAP_BAR = null;
 function gapsFor() {
   const S = col().map(x => x.p).filter(hasNotes); if (!S.length) return [];
