@@ -536,11 +536,25 @@ function gapsFor() {
   return K.filter(([key, , , f]) => key.startsWith('n:') ? Math.max(...S.map(f)) < .08 : Math.max(...S.map(f)) < GAP_BAR[key]).map(([key, label, sub, f]) => ({ key, label, sub, f }));
 }
 // Perfumes that really have it (strong on that note, or above most perfumes for that weather or occasion), for whom you're shopping first.
-function gapPicks(g, n) {
+function gapPicks(g) {
   const bar = g.key.startsWith('n:') ? .1 : (GAP_BAR[g.key] ?? -Infinity);
   const R = DB.filter(q => verified(q) && !owned({ pid: q.id, src: 'db', name: q.name, brand: q.brand })).map(q => ({ q, k: g.f(q) })).filter(x => x.k >= bar).sort((a, b) => b.k - a.k);
   const mine = R.filter(x => audOk(x.q));
-  return (mine.length >= 3 ? mine : [...mine, ...R.filter(x => !audOk(x.q))]).slice(0, n).map(x => x.q);
+  return (mine.length >= 3 ? mine : [...mine, ...R.filter(x => !audOk(x.q))]).map(x => x.q);
+}
+// Order for buying: first the ones that layer best with what you own, then the ones that are lovely worn alone, then the rest of the family.
+function gapOrder(P) {
+  const S = col().filter(x => hasNotes(x.p));
+  const R = P.map(q => {
+    const pr = S.map(x => ({ x, r: pair(q, x.p) })).filter(z => z.r.kind !== 'alike').sort((a, b) => b.r.raw - a.r.raw);
+    const with2 = pr.length ? (pr[0].r.s + (pr[1] ? pr[1].r.s : pr[0].r.s)) / 2 : 0;
+    return { q, best: pr[0], with2, solo: fitNow(q) + ageFit(q) * .5 };
+  });
+  const A = R.filter(r => r.best && r.best.r.s >= 80).sort((a, b) => b.with2 - a.with2 || b.best.r.s - a.best.r.s);
+  const rest = R.filter(r => !A.includes(r));
+  const B = rest.slice().sort((a, b) => b.solo - a.solo).slice(0, Math.max(2, Math.min(4, Math.ceil(rest.length / 3))));
+  const C = rest.filter(r => !B.includes(r));
+  return [...A.map(r => ({ q: r.q, why: 'Goes with your ' + r.best.x.p.name })), ...B.map(r => ({ q: r.q, why: 'Lovely on its own' })), ...C.map(r => ({ q: r.q, why: profile(r.q).dom.slice(0, 2).map(([k]) => ACC[k][0]).join(' · ') }))];
 }
 function gapsHTML() {
   const G = gapsFor(); if (!G.length) return '';
@@ -553,9 +567,9 @@ function gapsHTML() {
 function sheetGap(s) {
   const g = gapsFor().find(x => x.key === s.key) || GAP_KINDS().map(([key, label, sub, f]) => ({ key, label, sub, f })).find(x => x.key === s.key);
   if (!g) return head('Suggestions');
-  gapsFor(); const P = gapPicks(g, 8);
+  gapsFor(); const P = gapPicks(g);
   if (!P.length) return head(esc(g.label), 'You don’t own anything like this yet.') + `<p class="mute">Search Discover for ${esc(g.label.toLowerCase())} perfumes to find one.</p>`;
-  return head(esc(g.label), 'You don’t own anything like this yet. A few to try:') + `<div class="rows">${P.map(p => rowFor(p, 'db:' + p.id, [p.brand, profile(p).dom.slice(0, 2).map(([k]) => ACC[k][0]).join(' · ')].filter(Boolean).join(' · '))).join('')}</div>`;
+  return head(esc(g.label), 'You don’t own anything like this yet. Best picks for your collection first.') + `<div class="rows">${gapOrder(P).map(({ q, why }) => rowFor(q, 'db:' + q.id, q.brand + ' · ' + why)).join('')}</div>`;
 }
 function picksForMe(n) {
   const S = col().map(x => x.p).filter(hasNotes);
