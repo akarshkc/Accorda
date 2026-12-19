@@ -158,7 +158,8 @@ function pair(a,b){
   [()=>X('citrus','earthy',.15),10,'Citrus over moss or patchouli echoes the chypre accord (Coty, 1917).'],
   [()=>X('citrus','gourmand',.15),9,'Citrus over vanilla echoes the amber accord of Guerlain\'s Shalimar (1925).'],
   [()=>X('floral','gourmand',.18)||X('powdery','gourmand',.18),8,'Rose, jasmine or iris with vanilla and tonka echoes the Guerlinade.'],
-  [()=>X('floral','oud',.08),12,'Rose against oud is a classic contrast in perfumery.'],
+  [()=>N(/rose(?!mary|wood)/,/\boud\b|agarwood/),12,'Rose against oud is a classic contrast in perfumery.'],
+  [()=>X('floral','oud',.08)&&!N(/rose(?!mary|wood)/,/\boud\b|agarwood/),8,'Flowers against oud are a classic contrast in perfumery.'],
   [()=>ritual,10,'A perfume oil under a spray with the same key note is a time-honoured way to layer.'],
   // Daring pairings that once looked wrong and became signatures (only proven ones are listed)
   [()=>((/patchouli/.test(NA)&&/praline|caramel|chocolate|cocoa|candy|toffee/.test(NB)&&has(B,'gourmand',.2))||(/patchouli/.test(NB)&&/praline|caramel|chocolate|cocoa|candy|toffee/.test(NA)&&has(A,'gourmand',.2))),9,'Patchouli against sugar was the daring idea behind Mugler\'s Angel (1992).'],
