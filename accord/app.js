@@ -231,7 +231,7 @@ async function osMatch(p) {
   if (OS_MATCH.has(p.id)) return OS_MATCH.get(p.id);
   return once('m:' + p.id, async () => { const m = bestMatch(await osSearch(((p.brand || '') + ' ' + p.name).trim()), p); OS_MATCH.set(p.id, m); return m; });
 }
-function exactDB(h) { const n = osCore(h.name), b = norm(h.brand).split(' ')[0]; return DB.find(p => osCore(p.name) === n && norm(p.brand).split(' ')[0] === b) || null; }
+function exactDB(h) { const n = osCore(h.name), b = norm(h.brand).split(' ')[0], k = concKey({ conc: h.conc, name: h.name }); return DB.find(p => osCore(p.name) === n && norm(p.brand).split(' ')[0] === b && (!k || !concKey(p) || concKey(p) === k || norm(p.name).split(' ').includes(k))) || null; } // same house, name and strength: Sauvage EDP is not Sauvage EDT
 
 /* ---------- perfumes behind collection items ---------- */
 const REG = new Map(); // id -> perfume, for image loading
