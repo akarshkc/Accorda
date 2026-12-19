@@ -517,6 +517,41 @@ function ageFit(p) {
   if (a >= 40) return (g('woody') + g('leather') + g('amber') + g('aromatic') + g('earthy')) * .5 - (g('fruity') + g('gourmand')) * .5;
   return (g('woody') + g('freshspice') + g('aromatic')) * .25;
 }
+// What the collection doesn't cover yet: kinds of notes, weather and occasions (not single perfumes).
+// A gap is a kind the best perfume you own scores below most of the perfumes we know (70th percentile).
+const GAP_FAM = [['citrus', 'Citrus'], ['fresh', 'Fresh & marine'], ['green', 'Green'], ['aromatic', 'Herbal'], ['fruity', 'Fruity'], ['floral', 'Floral'], ['powdery', 'Powdery'], ['musk', 'Clean musk'], ['woody', 'Woody'], ['warmspice', 'Warm spicy'], ['gourmand', 'Sweet'], ['amber', 'Amber'], ['leather', 'Leather'], ['oud', 'Oud'], ['smoky', 'Smoky']];
+function occFor(p, o) { const k = st.occ; st.occ = o; try { return occFit(p); } finally { st.occ = k; } }
+const GAP_KINDS = () => [
+  ['w:hot', 'Hot days', 'For heat and humidity', p => profile(p).seas[1]],
+  ['w:cold', 'Cold days', 'Warm and cosy', p => profile(p).seas[3]],
+  ['w:day', 'Daytime', 'Light, easy to wear', p => profile(p).day],
+  ['w:night', 'Evenings', 'Deeper, for nights out', p => 1 - profile(p).day],
+  ...OCC_ORDER.filter(o => o !== 'every').map(o => ['o:' + o, OCC[o].label, 'For ' + OCC[o].for, p => occFor(p, o)]),
+  ...GAP_FAM.map(([k, l]) => ['n:' + k, l, l + ' notes', p => profile(p).v[k] || 0])];
+let GAP_BAR = null;
+function gapsFor() {
+  const S = col().map(x => x.p).filter(hasNotes); if (!S.length) return [];
+  const K = GAP_KINDS(), known = DB.filter(verified);
+  if (!GAP_BAR) GAP_BAR = Object.fromEntries(K.map(([key, , , f]) => { const v = known.map(f).sort((a, b) => a - b); return [key, v[Math.floor(.7 * (v.length - 1))]]; }));
+  return K.filter(([key, , , f]) => key.startsWith('n:') ? Math.max(...S.map(f)) < .08 : Math.max(...S.map(f)) < GAP_BAR[key]).map(([key, label, sub, f]) => ({ key, label, sub, f }));
+}
+function gapPicks(g, n) {
+  return DB.filter(q => verified(q) && audOk(q) && !owned({ pid: q.id, src: 'db', name: q.name, brand: q.brand })).map(q => ({ q, k: g.f(q) })).sort((a, b) => b.k - a.k).slice(0, n).map(x => x.q);
+}
+function gapsHTML() {
+  const G = gapsFor(); if (!G.length) return '';
+  const dot = g => g.key.startsWith('n:') ? ACC[g.key.slice(2)][1] : 'var(--accent)';
+  const card = g => `<button class="gap" data-gap="${esc(g.key)}"><i style="background:${dot(g)}"></i><b>${esc(g.label)}</b><span>${esc(g.sub)}</span></button>`;
+  const more = G.length > 3;
+  return `<div class="sh"><h2>Not in your collection yet</h2>${more ? `<button class="linkbtn" data-act="gapall">${st.gapAll ? 'Show less' : 'See all'}</button>` : ''}</div>
+  <div class="gaps${st.gapAll ? ' all' : ''}">${G.map(card).join('')}</div>`;
+}
+function sheetGap(s) {
+  const g = gapsFor().find(x => x.key === s.key) || GAP_KINDS().map(([key, label, sub, f]) => ({ key, label, sub, f })).find(x => x.key === s.key);
+  if (!g) return head('Suggestions');
+  const P = gapPicks(g, 8);
+  return head(esc(g.label), 'You don’t own anything like this yet. A few to try:') + `<div class="rows">${P.map(p => rowFor(p, 'db:' + p.id, [p.brand, profile(p).dom.slice(0, 2).map(([k]) => ACC[k][0]).join(' · ')].filter(Boolean).join(' · '))).join('')}</div>`;
+}
 function picksForMe(n) {
   const S = col().map(x => x.p).filter(hasNotes);
   return DB.filter(q => verified(q) && !owned({ pid: q.id, src: 'db', name: q.name, brand: q.brand }) && audOk(q) && !S.some(p => cos(profile(p).v, profile(q).v) > .9)).map(q => {
@@ -647,6 +682,7 @@ function resultsHTML() {
     return `<div class="chips audrow" role="group" aria-label="Show perfumes for">${AUD_OPTS.map(([k, l]) => `<button data-aud="${k}" aria-pressed="${audSel() === k}">${l}</button>`).join('')}</div>
     <div class="sh"><h2>Picked for you</h2><span class="mute">${ageNow() ? 'your age, ' : ''}weather${st.items.length ? ', collection' : ''}</span></div>
     <div class="picks">${P.map(x => `<button class="pick" data-open="db:${esc(x.q.id)}">${mount(x.q)}<b>${esc(x.q.name)}</b><span>${esc(x.why)}</span></button>`).join('')}</div>
+    ${gapsHTML()}
     <div class="sh"><h2>Browse</h2></div>
     <div class="chips">${fams.map(([k, l]) => `<button data-fam="${k}" aria-pressed="${st.fam === k}">${l}</button>`).join('')}</div>
     <div class="grid">${browse.map(p => `<button class="card" data-open="db:${esc(p.id)}">${mount(p)}<b>${esc(p.name)}</b><span>${esc(p.brand)}</span></button>`).join('')}</div>`;
@@ -672,15 +708,25 @@ function resultsHTML() {
 function renderResults() { const r = $('#results'); if (r) { r.innerHTML = resultsHTML(); watchImgs(r); } }
 
 /* ---------- Layer ---------- */
+// A layering slot holds a perfume you own ({ id }) or any perfume in the world ({ ref }).
+function slotX(s, C) {
+  if (!s) return null;
+  if (s.id) return C.find(x => x.it.id === s.id) || null;
+  const R = resolveRef(s.ref); if (!R) return null;
+  if (R.it) { const mine = C.find(x => x.it.id === R.it.id); if (mine) return mine; }
+  return { it: { id: 'ref:' + s.ref }, p: R.p, ext: true };
+}
 function viewLayer() {
   const C = col().filter(x => hasNotes(x.p));
-  let html = `<div class="vh"><h1>Layer</h1><p>Pick two from your collection to see how they blend.</p></div>`;
-  if (C.length < 2) return html + `<div class="empty"><h3>Add two perfumes first</h3><p class="mute">Layering works with the perfumes you own.</p><div class="stack"><button class="btn p full" data-act="add">${I.plus} Add a perfume</button></div></div>`;
-  const [a, b] = st.layer.map(it => it && C.find(x => x.it.id === it.id));
-  const slot = (x, i) => x ? `<button class="slot" data-slot="${i}">${mount(x.p)}<b>${esc(x.p.name)}</b><span class="mute small">Change</span></button>` : `<button class="slot emptyslot" data-slot="${i}">${I.plus}<span>Choose a perfume</span></button>`;
-  html += `<div class="slots">${slot(a, 0)}<span class="plus">+</span>${slot(b, 1)}</div>`;
-  const one = a && !b ? a : (!a && b ? b : null);
-  if (one) {
+  let html = `<div class="vh"><h1>Layer</h1><p>Pick two perfumes, yours or any in the world, to see how they blend.</p></div>`;
+  const [a0, b0] = st.layer.map(s => slotX(s, C));
+  const loading = [a0, b0].some(x => x && !hasNotes(x.p));
+  const [a, b] = [a0, b0].map(x => x && hasNotes(x.p) ? x : null);
+  const slot = (x, i) => x ? `<button class="slot" data-slot="${i}">${mount(x.p)}<b>${esc(x.p.name)}</b><span class="mute small">${x.ext ? 'Not in your collection · Change' : 'Change'}</span></button>` : `<button class="slot emptyslot" data-slot="${i}">${I.plus}<span>Choose a perfume</span></button>`;
+  html += `<div class="slots">${slot(a0, 0)}<span class="plus">+</span>${slot(b0, 1)}</div>`;
+  if (loading) html += `<div class="r" style="padding:0 2px 18px;border:0"><span class="spin"></span><span class="mute">Getting the notes…</span></div>`;
+  const one = loading ? null : a && !b ? a : (!a && b ? b : null);
+  if (one && C.some(x => x.it.id !== one.it.id)) {
     const sug = suggestFor(one.p, C.filter(x => x.it.id !== one.it.id));
     const feel = profile(one.p).dom.slice(0, 2).map(([k]) => (MOOD[k] || ACC[k][0]).toLowerCase());
     html += `<div class="suggest"><p class="eyebrow">Suggested for you</p><h3>${esc(one.p.name)} is ${esc(list(feel))}.</h3><p class="mute">Pick the feel you'd like to add:</p>
@@ -689,12 +735,13 @@ function viewLayer() {
   }
   if (a && b) {
     const r = pair(a.p, b.p), s = story(a.p, b.p);
-    html += `<div class="result"><div class="ring"><span class="n" style="color:${r.verdict[1]}">${r.s}</span><div><b>${r.verdict[0]}</b><span class="mute small">out of 100</span></div></div>
+    html += `<div class="result">${a.ext || b.ext ? `<p class="tipline" style="margin:0 0 14px">${esc((a.ext ? a : b).p.name)} isn't in your collection. Try a sample before you buy a bottle.</p>` : ''}<div class="ring"><span class="n" style="color:${r.verdict[1]}">${r.s}</span><div><b>${r.verdict[0]}</b><span class="mute small">out of 100</span></div></div>
     <ul class="why">${r.why.slice(0, 2).map(w => `<li>${esc(w)}</li>`).join('')}</ul>
     ${r.kind === 'clash' ? `<div class="how">Better worn on separate days. Two rich perfumes together turn muddy.</div>` : r.kind === 'alike' ? `<div class="how">Wear one or the other. Layering them adds almost nothing.</div>` : wearSteps(a, b, C) + (r.kind === 'test' ? `<p class="tipline">Try it at home first: one spray each on your arm, and smell it again after an hour.</p>` : '')}
     <h3 class="tlh">How it will smell</h3>
     <ol class="tl short">${s.short.map(([t, w, d]) => `<li><b>${t}</b><small>${w}</small><p>${esc(d)}</p></li>`).join('')}</ol><p class="overall">Best for ${esc(s.occ)}.</p></div>`;
   }
+  if (C.length < 2) return html + (a0 || b0 ? '' : `<p class="mute" style="margin:4px 2px 0">Add perfumes to your collection to see your best pairs here.</p>`);
   const pairs = []; for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) pairs.push({ a: C[i], b: C[j], r: pair(C[i].p, C[j].p) });
   pairs.sort((x, y) => y.r.raw - x.r.raw);
   html += `<div class="blk"><h3>Best pairs you own</h3>${pairs.slice(0, 5).map(x => `<button class="pairrow" data-pair="${esc(x.a.it.id)}|${esc(x.b.it.id)}">${mount(x.a.p)}<div class="txt"><b>${esc(x.a.p.name)} + ${esc(x.b.p.name)}</b><span>${esc(x.r.verdict[0])}</span></div><span class="score">${x.r.s}</span></button>`).join('')}</div>`;
@@ -775,7 +822,7 @@ function closeSheet() { st.sheet = null; const r = $('#sheetRoot'); if (r) r.inn
 function renderSheet() {
   const r = $('#sheetRoot'); if (!r || !st.sheet) return;
   const s = st.sheet; const keepY = r.querySelector('.panel') ? r.querySelector('.panel').scrollTop : 0;
-  const body = s.kind === 'perfume' ? sheetPerfume(s) : s.kind === 'scanpick' ? sheetScanPick() : s.kind === 'trip' ? sheetTrip(s) : s.kind === 'manual' ? sheetManual() : s.kind === 'scan' ? sheetScan(s) : s.kind === 'profile' ? sheetProfile() : s.kind === 'city' ? sheetCity(s) : s.kind === 'pick' ? sheetPick(s) : s.kind === 'newpass' ? sheetNewPass() : s.kind === 'remove' ? sheetRemove(s) : s.kind === 'hours' ? sheetHours(s) : '';
+  const body = s.kind === 'perfume' ? sheetPerfume(s) : s.kind === 'scanpick' ? sheetScanPick() : s.kind === 'trip' ? sheetTrip(s) : s.kind === 'manual' ? sheetManual() : s.kind === 'scan' ? sheetScan(s) : s.kind === 'profile' ? sheetProfile() : s.kind === 'city' ? sheetCity(s) : s.kind === 'gap' ? sheetGap(s) : s.kind === 'pick' ? sheetPick(s) : s.kind === 'newpass' ? sheetNewPass() : s.kind === 'remove' ? sheetRemove(s) : s.kind === 'hours' ? sheetHours(s) : '';
   const mid = s.kind === 'scan' && s.state === 'busy'; // a short wait is shown in the middle of the screen, where people are looking
   r.innerHTML = `<div class="sheet${mid ? ' mid' : ''}" data-backdrop><div class="panel" role="dialog" aria-modal="true">${mid ? '' : '<div class="grab"></div>'}${body}</div></div>`;
   r.querySelector('.panel').scrollTop = keepY; watchImgs(r);
@@ -916,10 +963,23 @@ function sheetScan(s) {
 }
 function sheetPick(s) {
   const C = col().filter(x => hasNotes(x.p));
-  const otherRef = st.layer[s.slot ? 0 : 1]; const other = otherRef && C.find(x => x.it.id === otherRef.id);
-  if (!other) return head('Choose a perfume') + `<div class="grid">${C.map(x => `<button class="card" data-pickslot="${s.slot}|${esc(x.it.id)}">${mount(x.p)}<b>${esc(x.p.name)}</b><span>${esc(x.p.brand)}</span></button>`).join('')}</div>`;
+  const other0 = slotX(st.layer[s.slot ? 0 : 1], C), other = other0 && hasNotes(other0.p) ? other0 : null;
+  const search = `<label class="f" style="margin-bottom:10px"><span class="sr">Search any perfume</span><input class="in" data-picksearch placeholder="Search any perfume in the world" value="${esc(s.q || '')}" autocomplete="off" enterkeyhint="search"></label><div id="pickRes">${pickRes(s)}</div>`;
+  const mineHead = C.length ? `<p class="eyebrow" style="margin:18px 2px 10px">From your collection</p>` : '';
+  if (!other) return head('Choose a perfume') + search + mineHead + (C.length ? `<div class="grid">${C.map(x => `<button class="card" data-pickslot="${s.slot}|${esc(x.it.id)}">${mount(x.p)}<b>${esc(x.p.name)}</b><span>${esc(x.p.brand)}</span></button>`).join('')}</div>` : '');
   const R = C.filter(x => x.it.id !== other.it.id).map(x => ({ x, r: pair(other.p, x.p), mood: moodOf(other.p, x.p) })).sort((a, b) => b.r.raw - a.r.raw);
-  return head('Choose a partner', 'Best matches for ' + esc(other.p.name) + ' come first.') + R.map(s2 => `<button class="sugrow" data-pickslot="${s.slot}|${esc(s2.x.it.id)}">${mount(s2.x.p)}<div class="txt"><span class="mood">${esc(s2.mood)}</span><b>${esc(s2.x.p.name)}</b><span>${esc(s2.r.verdict[0])}</span></div><span class="score">${s2.r.s}</span></button>`).join('');
+  return head('Choose a partner', 'Search any perfume, or pick from yours. Best matches for ' + esc(other.p.name) + ' come first.') + search + (R.length ? mineHead : '') + R.map(s2 => `<button class="sugrow" data-pickslot="${s.slot}|${esc(s2.x.it.id)}">${mount(s2.x.p)}<div class="txt"><span class="mood">${esc(s2.mood)}</span><b>${esc(s2.x.p.name)}</b><span>${esc(s2.r.verdict[0])}</span></div><span class="score">${s2.r.s}</span></button>`).join('');
+}
+// Results for the layering search: the built-in list straight away, then perfumes from around the world.
+function pickRes(s) {
+  const q = (s.q || '').trim(); if (q.length < 2) return '';
+  const k = norm(expandQ(q)), seen = new Set(), rows = [];
+  const row = (p, ref, sub) => { if (seen.has(ref)) return; seen.add(ref); rows.push(`<button class="r pickrow" data-pickref="${s.slot}|${esc(ref)}">${mount(p)}<span class="txt"><b>${esc(p.name)}</b><span>${esc(sub)}</span></span></button>`); };
+  localSearch(q).forEach(p => row(p, 'db:' + p.id, [p.brand, p.conc].filter(Boolean).join(' · ')));
+  (OS_SEARCH.get(k) || []).forEach(h => { const { p, ref } = hitP(h); row(p, ref, [p.brand, p.conc, p.year].filter(Boolean).join(' · ')); });
+  const busy = !OS_SEARCH.has(k) && s.err !== k;
+  const tail = busy ? `<div class="r"><span class="spin"></span><span class="mute small">Searching perfumes worldwide…</span></div>` : !rows.length ? `<div class="r"><span class="mute small">No perfume found for “${esc(q)}”.</span></div>` : '';
+  return `<div class="rows">${rows.slice(0, 12).join('')}${tail}</div>`;
 }
 const segs = (name, val, opts) => `<div class="seg" data-seg="${name}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${val === v}">${l}</button>`).join('')}</div>`;
 function profileFields(p) {
@@ -1230,6 +1290,9 @@ document.addEventListener('click', e => guard(async () => {
   if (d.fav) { t.classList.toggle('on'); return toggleFav(d.fav); }
   if (d.colview) { st.colView = d.colview; return render(); }
   if (d.slot) return openSheet({ kind: 'pick', slot: +d.slot });
+  if (d.pickref) { const i = d.pickref.indexOf('|'); st.layer[+d.pickref.slice(0, i)] = { ref: d.pickref.slice(i + 1) }; closeSheet(); return render(); }
+  if (d.gap) return openSheet({ kind: 'gap', key: d.gap });
+  if (d.act === 'gapall') { st.gapAll = !st.gapAll; return renderResults(); }
   if (d.pickslot) { const [i, id] = d.pickslot.split('|'); st.layer[+i] = { id }; closeSheet(); return render(); }
   if (d.pair) { const [a, b] = d.pair.split('|'); st.layer = [{ id: a }, { id: b }]; closeSheet(); return go('layer'); }
   if (d.cityres) { const r = st.sheet.res[+d.cityres]; closeSheet(); if (st.prof && st.prof.gps) await liveOff(false); return setCity([r.name, r.admin1 || r.country].filter(Boolean).join(', '), r.latitude, r.longitude); }
@@ -1263,6 +1326,12 @@ document.addEventListener('input', e => {
   if (e.target.matches('[data-tripsearch]')) {
     const s2 = st.sheet, q = e.target.value.trim(); s2.q = q; s2.res = null; s2.busyQ = q.length > 1; { const r = $('#tripRes'); if (r) r.innerHTML = tripRes(s2); } clearTimeout(st.tripT);
     st.tripT = setTimeout(() => guard(async () => { if (q.length < 2) return; s2.busyQ = true; s2.res = await tripSearch(q); s2.busyQ = false; const r = $('#tripRes'); if (r && st.sheet === s2) r.innerHTML = tripRes(s2); }), 400);
+    return;
+  }
+  if (e.target.matches('[data-picksearch]')) {
+    const s2 = st.sheet, q = e.target.value; s2.q = q; const put = () => { const r = $('#pickRes'); if (r && st.sheet === s2) { r.innerHTML = pickRes(s2); watchImgs(r); } }; put(); clearTimeout(st.pickT);
+    const k = norm(expandQ(q)); if (k.length < 2 || OS_SEARCH.has(k)) return;
+    st.pickT = setTimeout(() => osSearch(expandQ(q)).catch(() => { s2.err = k; }).finally(put), 450);
     return;
   }
   if (e.target.matches('[data-citysearch]')) {
