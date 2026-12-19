@@ -226,6 +226,7 @@ select.in{appearance:none;-webkit-appearance:none;background-image:linear-gradie
 .busycard .spin{width:30px;height:30px;border-width:3px;margin-bottom:6px}
 .busycard h2{margin:0}
 .busycard p{margin:0}
+.restorelink{display:block;margin:18px auto 0;background:none;border:0;color:var(--mute);font:inherit;font-size:15px;padding:12px;text-decoration:underline;text-underline-offset:3px}
 .busycard .linkbtn{margin-top:10px;background:none;border:0;color:var(--mute,inherit);font:inherit;padding:10px 16px;cursor:pointer}
 html,body,.sheet>.panel{scrollbar-width:none}
 ::-webkit-scrollbar{display:none}
@@ -368,6 +369,7 @@ html,body,.sheet>.panel{scrollbar-width:none}
 <div id="app"><div class="boot"><div class="spin"></div></div></div>
 <input id="camFile" type="file" accept="image/*" capture="environment" hidden>
 <input id="picFile" type="file" accept="image/*" multiple hidden>
+<input id="backupFile" type="file" accept="application/json,.json" hidden>
 <script src="config.js"></script>
 <script src="engine.js"></script>
 <script src="osid.js"></script>

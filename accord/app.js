@@ -11,6 +11,8 @@ async function getJSON(u, ms = 8000) { const c = new AbortController(); const t 
 
 /* ---------- icons ---------- */
 const I = {
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>',
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 9.5l5-5 5 5M5 20h14"/></svg>',
   bag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="bagbody" d="M5.2 8.5h13.6l-1 11.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5"/></svg>',
   heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-7.5-10.3A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.6c0 5.7-7.5 10.3-7.5 10.3z"/></svg>',
   bottle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="8" width="12" height="13" rx="3"/><path d="M10 8V5.5h4V8M9 3h6v2.5H9z"/></svg>',
@@ -99,7 +101,110 @@ async function saveProfile(patch) {
   } else LS.set('accord.profile', p);
   st.prof = p; LS.set('accord.theme', p.theme || 'dark'); applyTheme(); cacheNow();
 }
-function cacheNow() { if (st.sb && st.user) LS.set('accord.cache', { uid: st.user.id, prof: st.prof, items: st.items, favs: st.favs, wish: st.wish }); }
+function cacheNow() { if (st.sb && st.user) LS.set('accord.cache', { uid: st.user.id, prof: st.prof, items: st.items, favs: st.favs, wish: st.wish }); saveSafe(); }
+
+/* ---------- keeping people's data safe through every update ----------
+   Rules for all future versions of Accord:
+   1. Never rename or delete these storage keys; only add new ones: accord.profile, accord.items, accord.favs, accord.wish.
+   2. Never remove a field from saved rows. New fields must be optional, with a default.
+   3. Any change to the shape of saved data goes through a numbered MIGRATION below; migrations only add or repair, never delete.
+   4. Perfumes in the built-in list keep their ids. If one must be renamed, map the old id to the new one in DB_MOVED.
+   5. Database (supabase.sql): only "create ... if not exists" and "add column if not exists"; never drop a table or column. */
+const SCHEMA = 2;
+const DB_MOVED = {}; // old built-in perfume id -> new id
+const MIGRATIONS = {
+  2: () => { ['accord.items', 'accord.favs', 'accord.wish'].forEach(k => { const v = LS.get(k, []); if (!Array.isArray(v)) LS.set(k, []); }); } // wishlist added; lists are always lists
+};
+async function migrate() {
+  let v = +LS.get('accord.schema', 1) || 1;
+  if (v >= SCHEMA) return; // up to date, or saved by a newer version: leave it as it is
+  try { await idbPut('before-v' + SCHEMA, rawSnap()); } catch (e) {} // a copy from before the change, in case something goes wrong
+  while (v < SCHEMA) { v++; try { if (MIGRATIONS[v]) MIGRATIONS[v](); } catch (e) { console.warn('update step', v, e); return; } LS.set('accord.schema', v); }
+}
+// A second copy on this device (IndexedDB), with one copy per day for the last 7 days.
+let SAFE_DB = null;
+const idb = () => SAFE_DB || (SAFE_DB = new Promise((res, rej) => { if (!('indexedDB' in window)) return rej(new Error('no indexedDB')); const r = indexedDB.open('accord-safe', 1); r.onupgradeneeded = () => r.result.createObjectStore('snap'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+const idbDo = (mode, fn) => idb().then(d => new Promise((res, rej) => { const t = d.transaction('snap', mode); const q = fn(t.objectStore('snap')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
+const idbPut = (k, v) => idbDo('readwrite', s => s.put(v, k));
+const idbGet = k => idbDo('readonly', s => s.get(k));
+const idbKeys = () => idbDo('readonly', s => s.getAllKeys());
+const idbDel = k => idbDo('readwrite', s => s.delete(k));
+const rawSnap = () => ({ app: 'accord', schema: SCHEMA, at: new Date().toISOString(), profile: LS.get('accord.profile', null), items: LS.get('accord.items', []), favs: LS.get('accord.favs', []), wish: LS.get('accord.wish', []) });
+const liveSnap = () => ({ app: 'accord', schema: SCHEMA, at: new Date().toISOString(), profile: st.prof, items: st.items, favs: st.favs, wish: st.wish });
+let safeT;
+function saveSafe() {
+  clearTimeout(safeT);
+  safeT = setTimeout(async () => {
+    try {
+      const s = liveSnap(); if (!s.profile && !s.items.length) return;
+      await idbPut('latest', s); await idbPut('day-' + s.at.slice(0, 10), s);
+      const old = (await idbKeys()).filter(k => String(k).startsWith('day-')).sort().slice(0, -7);
+      for (const k of old) await idbDel(k);
+    } catch (e) { console.warn('backup copy', e); }
+  }, 800);
+}
+// If this device's saved data went missing (but not the second copy), put it back.
+async function recoverIfLost() {
+  if (st.sb || LS.get('accord.profile', null)) return;
+  try {
+    const s = await idbGet('latest'); if (!s || !s.profile) return;
+    LS.set('accord.profile', s.profile); LS.set('accord.items', s.items || []); LS.set('accord.favs', s.favs || []); LS.set('accord.wish', s.wish || []);
+    st.recovered = true;
+  } catch (e) {}
+}
+// Ask the browser to keep Accord's data even when the phone is short of space.
+function keepStorage() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {}); } catch (e) {} }
+
+/* backup file: everything you saved, in one small file you keep */
+function backupFile() {
+  const s = liveSnap(); const clean = r => { const o = { ...r }; delete o.user_id; return o; };
+  const data = { ...s, items: s.items.map(clean), favs: s.favs.map(clean), wish: s.wish.map(clean), profile: s.profile && (({ name, gender, age, age_year, city, lat, lon, suggest, theme }) => ({ name, gender, age, age_year, city, lat, lon, suggest, theme }))(s.profile) };
+  const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Accord backup ' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  LS.set('accord.lastBackup', Date.now()); toast('Backup saved to your downloads');
+}
+const sTxt = (v, n = 160) => typeof v === 'string' ? v.slice(0, n) : '';
+const sRow = r => r && typeof r === 'object' && ['db', 'os', 'custom'].includes(r.src) && sTxt(r.name) ? { id: sTxt(r.id, 80), pid: sTxt(r.pid, 120) || null, src: r.src, name: sTxt(r.name), brand: sTxt(r.brand) || null, added_at: sTxt(r.added_at, 40) || new Date().toISOString(), ...(r.custom && typeof r.custom === 'object' && JSON.stringify(r.custom).length < 4000 ? { custom: JSON.parse(JSON.stringify(r.custom)) } : {}) } : null;
+async function restoreBackup(file) {
+  if (file.size > 2e6) throw new Error('That file is too big to be an Accord backup.');
+  let d; try { d = JSON.parse(await file.text()); } catch (e) { throw new Error('That file isn\'t an Accord backup.'); }
+  if (!d || d.app !== 'accord') throw new Error('That file isn\'t an Accord backup.');
+  return restoreData(d);
+}
+// Adds saved data (a backup file, or what was on this phone before signing in) without changing or removing anything already here.
+async function restoreData(d) {
+  const items = (Array.isArray(d.items) ? d.items : []).map(sRow).filter(Boolean);
+  const favs = (Array.isArray(d.favs) ? d.favs : []).map(sRow).filter(r => r && r.pid);
+  const wish = (Array.isArray(d.wish) ? d.wish : []).map(sRow).filter(r => r && r.pid);
+  // Profile: fill in what's missing, keep what's already here
+  const bp = d.profile && typeof d.profile === 'object' ? d.profile : {}; const patch = {};
+  ['name', 'gender', 'city', 'suggest', 'theme'].forEach(k => { if (!(st.prof && st.prof[k]) && sTxt(bp[k])) patch[k] = sTxt(bp[k]); });
+  ['age', 'age_year', 'lat', 'lon'].forEach(k => { if ((!st.prof || st.prof[k] == null || st.prof[k] === '') && Number.isFinite(+bp[k]) && bp[k] !== null && bp[k] !== '') patch[k] = +bp[k]; });
+  if (Object.keys(patch).length) await saveProfile(patch);
+  // Add what isn't here yet; nothing already saved is changed or removed
+  const idMap = {}; let added = 0;
+  for (const r of items) {
+    if (owned(r)) { const o = owned(r); idMap[r.id] = o.id; continue; }
+    const row = { pid: r.pid, src: r.src, name: r.name, brand: r.brand, custom: r.custom || null };
+    if (st.sb) { const { data, error } = await st.sb.from('collection').insert(row).select().single(); if (error) throw error; st.items.push(data); idMap[r.id] = data.id; }
+    else { row.id = r.id && !st.items.some(x => x.id === r.id) ? r.id : 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); row.added_at = r.added_at; st.items.push(row); idMap[r.id] = row.id; }
+    added++;
+  }
+  const addTo = async (list, table, rows) => {
+    for (const r of rows) {
+      const pid = r.src === 'custom' ? idMap[r.pid] : r.pid; if (!pid || list.some(f => f.src === r.src && f.pid === pid)) continue;
+      const row = { src: r.src, pid, name: r.name, brand: r.brand };
+      if (st.sb) { const { data, error } = await st.sb.from(table).insert(row).select().single(); if (error) throw error; list.push(data); }
+      else { row.id = (table === 'wishlist' ? 'w' : 'f') + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); row.added_at = r.added_at; list.push(row); }
+      added++;
+    }
+  };
+  await addTo(st.favs, 'favorites', favs); await addTo(st.wish, 'wishlist', wish);
+  if (!st.sb) { LS.set('accord.items', st.items); LS.set('accord.favs', st.favs); LS.set('accord.wish', st.wish); }
+  cacheNow();
+  return added;
+}
 function owned(x) {
   const k = norm((x.name || '') + ' ' + (x.brand || ''));
   return st.items.find(it => (x.pid && it.pid === x.pid && it.src === x.src) || norm(it.name + ' ' + (it.brand || '')) === k) || null;
@@ -260,7 +365,9 @@ function exactDB(h) { const n = osCore(h.name), b = norm(h.brand).split(' ')[0],
 const REG = new Map(); // id -> perfume, for image loading
 function pOfItem(it) {
   let p;
-  if (it.src === 'db' && BYID[it.pid]) p = BYID[it.pid];
+  const dbId = it.src === 'db' ? (BYID[it.pid] ? it.pid : DB_MOVED[it.pid] || (DB.find(q => norm(q.name + ' ' + q.brand) === norm(it.name + ' ' + (it.brand || ''))) || {}).id) : null;
+  if (dbId) p = BYID[dbId];
+  else if (it.src === 'db') p = { id: 'k:' + it.id, src: 'u', name: it.name, brand: it.brand || '', conc: '', top: [], heart: [], base: [], aud: 'u' }; // no longer in the built-in list: still shown, never lost
   else if (it.src === 'custom') { const c = it.custom || {}; p = { id: 'c:' + it.id, src: 'u', name: it.name, brand: it.brand || '', conc: c.conc || '', year: c.year || '', top: c.top || [], heart: c.heart || [], base: c.base || [], aud: 'u', myHours: +c.hours || 0 }; }
   else { p = OS_REC.get(it.pid); if (!p) { p = { id: 'os:' + it.pid, osid: it.pid, src: 'os', name: it.name, brand: it.brand || '', conc: '', top: [], heart: [], base: [], aud: 'u', loading: true }; loadRec(it.pid); } }
   if (it.src !== 'custom' && it.custom && it.custom.conc) p = { ...p, conc: it.custom.conc };
@@ -1044,6 +1151,8 @@ function sheetProfile() {
   <div class="f" style="margin-bottom:20px"><span class="fl">City</span><button type="button" class="btn full" data-act="city" style="justify-content:flex-start">${I.pin} ${esc(p.city || 'Choose your city')}</button></div>
   <button class="btn p full" type="submit">Save</button></form>
   ${CREDITS.size ? `<details class="credits" style="margin-top:18px"><summary>Photo credits</summary>${[...CREDITS].map(esc).join('<br>')}</details>` : ''}
+  <p class="eyebrow" style="margin:24px 2px 10px">Your data</p>
+  <div class="menu"><button data-act="backup"><span class="ico">${I.down}</span><span>Save a backup file<small>${LS.get('accord.lastBackup', 0) ? 'Last saved ' + new Date(LS.get('accord.lastBackup', 0)).toLocaleDateString() : 'Your collection, favourites and wishlist in one file'}</small></span></button><button data-act="restore"><span class="ico">${I.up}</span><span>Restore from a backup<small>Adds what's in the file; nothing here is removed</small></span></button></div>
   <div class="menu" style="margin-top:22px">${st.sb ? `<button data-act="signout"><span class="ico">${I.out}</span><span>Sign out</span></button>` : `<div class="mi"><span class="ico">${I.user}</span><span>Saved on this device<small>Sign-in isn't switched on yet, so your collection stays on this device.</small></span></div>`}</div>`;
 }
 function sheetCity(s) {
@@ -1303,7 +1412,8 @@ function gateOnboard(err = '') {
   <form data-form="onboard">${err ? `<p class="err">${esc(err)}</p>` : ''}${profileFields(p)}
   ${placePicker()}<input type="hidden" name="city" value=""><input type="hidden" name="lat" value=""><input type="hidden" name="lon" value="">
   <p class="note">You can change it any time from the top of the app, or use your current location.</p>
-  <button class="btn p full" type="submit">Continue</button></form></div>`;
+  <button class="btn p full" type="submit">Continue</button></form>
+  <button class="linkbtn restorelink" data-act="restore">Used Accord before? Restore from a backup file</button></div>`;
   hydratePicker().catch(() => {});
 }
 
@@ -1356,6 +1466,8 @@ document.addEventListener('click', e => guard(async () => {
     case 'tripchange': st.sheet.place = null; st.sheet.plan = null; st.sheet.fc = null; return renderSheet();
     case 'cam': warmReader(); return $('#camFile').click();
     case 'pick': warmReader(); return $('#picFile').click();
+    case 'backup': return backupFile();
+    case 'restore': return $('#backupFile').click();
     case 'addfound': {
       t.disabled = true; const s2 = st.sheet; let n = 0;
       for (const f of s2.found) if (f.pick >= 0) { const before = st.items.length; await addFound(f); if (st.items.length > before) n++; }
@@ -1393,6 +1505,12 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => guard(async () => {
   if (e.target.matches('[data-tripdate]') && st.sheet) { st.sheet.start = e.target.value || ymd(new Date()); return runTrip(); }
   if (e.target.matches('[data-tripdays]') && st.sheet) { st.sheet.days = +e.target.value; return runTrip(); }
+  if (e.target.id === 'backupFile') {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const n = await restoreBackup(f); closeSheet();
+    toast(n ? `Restored ${n} perfume${n === 1 ? '' : 's'}` : 'Everything in that backup is already here');
+    if (!st.prof || !st.prof.gender || !st.prof.age) return gateOnboard(); return start();
+  }
   if (e.target.id === 'camFile' || e.target.id === 'picFile') { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) await scanFiles(fs); }
   if (e.target.matches('[data-pcountry]')) { st.pick = { cc: e.target.value }; return fillStates(e.target.closest('[data-placepick]')); }
   if (e.target.matches('[data-pstate]')) { st.pick.state = e.target.value; return st.pick.state && fillCities(e.target.closest('[data-placepick]')); }
@@ -1448,15 +1566,24 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && st.sheet) closeShee
 
 /* ---------- start ---------- */
 async function start() {
+  try { await migrate(); await recoverIfLost(); } catch (e) { console.warn(e); }
   try { await loadData(); } catch (e) { console.error(e); toast('Couldn\'t load your collection. Check your connection.'); }
   applyTheme();
   if (st.sb && !st.user) return gateAuth('in', st.sbDown ? 'Sign-in is unavailable right now.' : '');
+  // First sign-in on a phone that already has Accord data: copy it into the account (the copy on the phone stays too).
+  if (st.sb && st.user && LS.get('accord.movedTo', null) !== st.user.id) {
+    const local = rawSnap();
+    if (local.profile || local.items.length || local.favs.length || local.wish.length) {
+      try { await restoreData(local); LS.set('accord.movedTo', st.user.id); if (local.items.length) toast('Your collection from this phone is now in your account'); } catch (e) { console.warn('moving data to account', e); }
+    } else LS.set('accord.movedTo', st.user.id);
+  }
   if (!st.prof || !st.prof.gender || !st.prof.age) return gateOnboard();
   // Sign-up used to set the perfume filter from gender; show everything unless the person chooses otherwise.
   if (!LS.get('accord.neutral1', false)) { LS.set('accord.neutral1', true); if (st.prof.suggest && st.prof.suggest !== 'a') saveProfile({ suggest: 'a' }).catch(() => {}); }
   if (PREVIEW && !st.items.length && !LS.get('accord.seeded', false) && CFG.previewItems) { st.items = CFG.previewItems.filter(id => BYID[id]).map(id => ({ id: 'l' + id, pid: id, src: 'db', name: BYID[id].name, brand: BYID[id].brand })); LS.set('accord.items', st.items); LS.set('accord.seeded', true); }
   const t = location.hash.slice(1); if (TABS.some(x => x[0] === t)) st.tab = t;
-  shell(); render(); loadWeather();
+  shell(); render(); loadWeather(); keepStorage(); saveSafe();
+  if (st.recovered) { st.recovered = false; toast('Your collection was restored from the copy on this phone'); }
   if (st.prof.gps) guard(async () => { const pos = await where().catch(() => null); if (pos) await gpsFix(pos, true); gpsFollow(); });
 }
 (async () => {

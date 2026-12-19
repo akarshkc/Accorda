@@ -1,4 +1,5 @@
 -- Accord: run once in Supabase > SQL Editor > New query > Run.
+-- Rule for every future change: only "create ... if not exists" and "alter table ... add column if not exists". Never drop or rename a table or column, so people's saved data always survives an update.
 -- Each person can only read and change their own profile and collection.
 
 create table if not exists public.profiles (
