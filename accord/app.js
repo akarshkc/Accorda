@@ -1240,7 +1240,7 @@ document.addEventListener('click', e => guard(async () => {
     case 'trip': return openSheet({ kind: 'trip', q: '', days: 3, start: ymd(new Date()) });
     case 'tripchange': st.sheet.place = null; st.sheet.plan = null; st.sheet.fc = null; return renderSheet();
     case 'cam': warmReader(); return $('#camFile').click();
-    case 'pick': warmReader(); if (sessionStorage.getItem('demoPick')) { const b = await (await fetch('/demo/sauvage.jpg')).blob(); return scanFiles([new File([b], 'IMG_2041.jpg', { type: 'image/jpeg' })]); } return $('#picFile').click(); // TEMP: demo recording
+    case 'pick': warmReader(); return $('#picFile').click();
     case 'addfound': {
       t.disabled = true; const s2 = st.sheet; let n = 0;
       for (const f of s2.found) if (f.pick >= 0) { const before = st.items.length; await addFound(f); if (st.items.length > before) n++; }
@@ -1354,4 +1354,3 @@ async function start() {
   if (!PREVIEW && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 
-if (location.hash === '#demo-pick') sessionStorage.setItem('demoPick', '1'); // TEMP: demo recording
