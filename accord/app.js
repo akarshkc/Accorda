@@ -731,7 +731,7 @@ function viewLayer() {
     const feel = profile(one.p).dom.slice(0, 2).map(([k]) => (MOOD[k] || ACC[k][0]).toLowerCase());
     html += `<div class="suggest"><p class="eyebrow">Suggested for you</p><h3>${esc(one.p.name)} is ${esc(list(feel))}.</h3><p class="mute">Pick the feel you'd like to add:</p>
     ${sug.map(s => `<button class="sugrow" data-pickslot="${a ? 1 : 0}|${esc(s.x.it.id)}">${mount(s.x.p)}<div class="txt"><span class="mood">${esc(s.mood)}</span><b>${esc(s.x.p.name)}</b><span>${esc(s.r.verdict[0])}</span></div><span class="score">${s.r.s}</span></button>`).join('')}
-    <button class="btn full" data-slot="${a ? 1 : 0}" style="margin-top:6px">See all perfumes</button></div>`;
+    <button class="btn full" data-slot="${a ? 1 : 0}" style="margin-top:6px">Search any perfume, or see all yours</button></div>`;
   }
   if (a && b) {
     const r = pair(a.p, b.p), s = story(a.p, b.p);
