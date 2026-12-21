@@ -879,7 +879,7 @@ function viewLayer() {
   const [a0, b0] = st.layer.map(s => slotX(s, C));
   const loading = [a0, b0].some(x => x && !hasNotes(x.p));
   const [a, b] = [a0, b0].map(x => x && hasNotes(x.p) ? x : null);
-  const slot = (x, i) => x ? `<button class="slot" data-slot="${i}">${mount(x.p)}<b>${esc(x.p.name)}</b><span class="mute small">${x.ext ? 'Not in your collection · Change' : 'Change'}</span></button>` : `<button class="slot emptyslot" data-slot="${i}">${I.plus}<span>Choose a perfume</span></button>`;
+  const slot = (x, i) => x ? `<button class="slot filled" data-unslot="${i}" aria-label="Remove ${esc(x.p.name)}"><span class="slotx" aria-hidden="true">${I.close}</span>${mount(x.p)}<b>${esc(x.p.name)}</b><span class="mute small">${x.ext ? 'Not in your collection · ' : ''}Tap to remove</span></button>` : `<button class="slot emptyslot" data-slot="${i}">${I.plus}<span>Choose a perfume</span></button>`;
   html += `<div class="slots">${slot(a0, 0)}<span class="plus">+</span>${slot(b0, 1)}</div>`;
   if (loading) html += `<div class="r" style="padding:0 2px 18px;border:0"><span class="spin"></span><span class="mute">Getting the notes…</span></div>`;
   const one = loading ? null : a && !b ? a : (!a && b ? b : null);
@@ -1451,6 +1451,7 @@ document.addEventListener('click', e => guard(async () => {
   if (d.wish) { t.classList.toggle('on'); return toggleWish(d.wish); }
   if (d.colview) { st.colView = d.colview; return render(); }
   if (d.slot) return openSheet({ kind: 'pick', slot: +d.slot });
+  if (d.unslot !== undefined) { st.layer[+d.unslot] = null; return render(); }
   if (d.pickref) { const i = d.pickref.indexOf('|'); st.layer[+d.pickref.slice(0, i)] = { ref: d.pickref.slice(i + 1) }; closeSheet(); return render(); }
   if (d.gap) return openSheet({ kind: 'gap', key: d.gap });
   if (d.act === 'gapall') { st.gapAll = !st.gapAll; return renderResults(); }
